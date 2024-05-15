@@ -50,8 +50,8 @@ import static org.apache.flink.util.Preconditions.checkNotNull;
 public abstract class AbstractJdbcRowConverter implements JdbcRowConverter {
 
     protected final RowType rowType;
-    protected final JdbcDeserializationConverter[] toInternalConverters;
-    protected final JdbcSerializationConverter[] toExternalConverters;
+    protected JdbcDeserializationConverter[] toInternalConverters;
+    protected JdbcSerializationConverter[] toExternalConverters;
     protected final LogicalType[] fieldTypes;
 
     public abstract String converterName();

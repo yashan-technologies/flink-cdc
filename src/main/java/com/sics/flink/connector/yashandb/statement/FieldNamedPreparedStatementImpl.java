@@ -18,18 +18,29 @@
 
 package com.sics.flink.connector.yashandb.statement;
 
+import com.sics.flink.connector.yashandb.constant.Constant;
+import com.yashandb.jdbc.YasConnection;
+import com.yashandb.jdbc.YasStatement;
+
+import javax.annotation.Nonnull;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.sql.Array;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 import static org.apache.flink.util.Preconditions.checkArgument;
 import static org.apache.flink.util.Preconditions.checkNotNull;
@@ -39,10 +50,21 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
 
     private final PreparedStatement statement;
     private final int[][] indexMapping;
+    private final Set<Integer> bitColumnIndex;
+    private final boolean isInvertBitTypeData;
+    private final Map<Integer, String> indexUDTTypeMap;
 
-    private FieldNamedPreparedStatementImpl(PreparedStatement statement, int[][] indexMapping) {
+    private FieldNamedPreparedStatementImpl(
+            PreparedStatement statement,
+            int[][] indexMapping,
+            Set<Integer> bitColumnIndex,
+            boolean isInvertBitTypeData,
+            Map<Integer, String> indexUDTTypeMap) {
         this.statement = statement;
         this.indexMapping = indexMapping;
+        this.bitColumnIndex = bitColumnIndex;
+        this.isInvertBitTypeData = isInvertBitTypeData;
+        this.indexUDTTypeMap = indexUDTTypeMap;
     }
 
     @Override
@@ -67,8 +89,17 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
 
     @Override
     public void setNull(int fieldIndex, int sqlType) throws SQLException {
-        for (int index : indexMapping[fieldIndex]) {
-            statement.setNull(index, sqlType);
+        if (indexUDTTypeMap.containsKey(fieldIndex)) {
+            java.sql.Array array =
+                    ((YasConnection) statement.getConnection())
+                            .createArray(this.indexUDTTypeMap.get(fieldIndex), null);
+            for (int index : indexMapping[fieldIndex]) {
+                statement.setArray(index, array);
+            }
+        } else {
+            for (int index : indexMapping[fieldIndex]) {
+                statement.setNull(index, sqlType);
+            }
         }
     }
 
@@ -138,7 +169,22 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
     @Override
     public void setBytes(int fieldIndex, byte[] x) throws SQLException {
         for (int index : indexMapping[fieldIndex]) {
-            statement.setBytes(index, x);
+            if (bitColumnIndex.contains(fieldIndex)) {
+                byte[] bytes8 = new byte[8];
+                if (isInvertBitTypeData) {
+                    for (int i = 0; i < x.length; i++) {
+                        bytes8[8 - i - 1] = x[i];
+                    }
+                } else {
+                    for (int i = 0; i < x.length; i++) {
+                        bytes8[8 - i - 1] = x[x.length - i - 1];
+                    }
+                }
+                ByteBuffer buffer = ByteBuffer.wrap(bytes8);
+                statement.setLong(index, buffer.getLong());
+            } else {
+                statement.setBytes(index, x);
+            }
         }
     }
 
@@ -171,6 +217,13 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
     }
 
     @Override
+    public void setArray(int fieldIndex, Array x) throws SQLException {
+        for (int index : indexMapping[fieldIndex]) {
+            statement.setArray(index, x);
+        }
+    }
+
+    @Override
     public void close() throws SQLException {
         statement.close();
     }
@@ -182,13 +235,18 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
             String sql,
             String[] fieldNames,
             String additionalPredicates,
-            int numberOfDynamicParams)
+            int numberOfDynamicParams,String tableMame,boolean isInvertBitTypeData)
             throws SQLException {
+
         checkNotNull(connection, "connection must not be null.");
         checkNotNull(sql, "sql must not be null.");
         checkNotNull(fieldNames, "fieldNames must not be null.");
+        // For YashanDB query bit column name, due to the difference in large and small end.
+        // between Yashan's bit type data and MySQL's bit type data.
+        Set<Integer> bitColumnIndex = getBitColumnIndex(connection, tableMame, fieldNames);
 
-        if (sql.contains("?")) {
+
+            if (sql.contains("?")) {
             throw new IllegalArgumentException("SQL statement must not contain ? character.");
         }
         sql = sql + additionalPredicates;
@@ -219,9 +277,131 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
             // FieldNamedPreparedStatement is 0-based, however, PreparedStatement is 1-based
             indexMapping[i + fieldNamesLength] = new int[] {i + numberOfNameBasedParams + 1};
         }
+        PreparedStatement preparedStatement = connection.prepareStatement(parsedSQL);
+        if (sql.contains("BULKLOAD DEDUPLICATE") && preparedStatement instanceof YasStatement) {
+            ((YasStatement) preparedStatement).setIsBatchError(true);
+        }
 
         return new FieldNamedPreparedStatementImpl(
-                connection.prepareStatement(parsedSQL), indexMapping);
+                connection.prepareStatement(parsedSQL), indexMapping,bitColumnIndex,
+                isInvertBitTypeData,getIndexUDTTypeMap(connection, tableMame, fieldNames));
+    }
+
+    @Override
+    public Map<Integer, String> getIndexUDTTypeMap() {
+        return this.indexUDTTypeMap;
+    }
+
+    @Override
+    public PreparedStatement getPreparedStatement() {
+        return this.statement;
+    }
+
+    private static @Nonnull
+    Map<Integer, String> getIndexUDTTypeMap(
+            Connection connection, String tableName, String[] fieldNames) throws SQLException {
+        if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
+            return new HashMap<>();
+        }
+        if (tableName == null) {
+            return new HashMap<>();
+        }
+        String[] split = tableName.split("\\.");
+        String schema;
+        String table;
+        if (split.length > 1) {
+            schema = split[0];
+            table = split[1];
+        } else {
+            schema = connection.getSchema();
+            table = split[0];
+        }
+        Map<Integer, String> indexUDTTypeMap = new HashMap<>();
+        Map<String, String> columnUDTTypeMap = new HashMap<>();
+        if (schema.charAt(0) == Constant.QUOTE_CHAR
+                && schema.charAt(schema.length() - 1) == Constant.QUOTE_CHAR) {
+            schema = schema.substring(1, schema.length() - 1);
+        }
+
+        if (table.charAt(0) == Constant.QUOTE_CHAR
+                && table.charAt(table.length() - 1) == Constant.QUOTE_CHAR) {
+            table = table.substring(1, table.length() - 1);
+        }
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet =
+                     statement.executeQuery(
+                             String.format(Constant.QUERY_UDT_TYPE_SQL, schema, table))) {
+            while (resultSet.next()) {
+                String columnName = resultSet.getString(1);
+                String typeName = resultSet.getString(2);
+                String typeOwnerName = resultSet.getString(3);
+                if (typeOwnerName != null) {
+                    columnUDTTypeMap.put(columnName, typeOwnerName + "." + typeName);
+                }
+            }
+        }
+        for (int i = 0; i < fieldNames.length; i++) {
+            String fieldName = fieldNames[i];
+            if (columnUDTTypeMap.containsKey(fieldName)) {
+                indexUDTTypeMap.put(i, columnUDTTypeMap.get(fieldName));
+            }
+        }
+        return indexUDTTypeMap;
+    }
+
+    /**
+     * Get bit column index set.
+     *
+     * @param connection connection
+     * @param tableName table name ,eg: schema1.table1, or table1.
+     * @return bit column index set
+     */
+    private static @Nonnull Set<Integer> getBitColumnIndex(
+            Connection connection, String tableName, String[] fieldNames) throws SQLException {
+        // 不是YashanDB Jdbc 就直接返回
+        if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
+            return new HashSet<>();
+        }
+        if (tableName == null) {
+            return new HashSet<>();
+        }
+        String[] split = tableName.split("\\.");
+        String schema;
+        String table;
+        if (split.length > 1) {
+            schema = split[0];
+            table = split[1];
+        } else {
+            schema = connection.getSchema();
+            table = split[0];
+        }
+        Set<Integer> bitColumnIndex = new HashSet<>();
+        Set<String> bitColumnName = new HashSet<>();
+        if (schema.charAt(0) == Constant.QUOTE_CHAR
+                && schema.charAt(schema.length() - 1) == Constant.QUOTE_CHAR) {
+            schema = schema.substring(1, schema.length() - 1);
+        }
+
+        if (table.charAt(0) == Constant.QUOTE_CHAR
+                && table.charAt(table.length() - 1) == Constant.QUOTE_CHAR) {
+            table = table.substring(1, table.length() - 1);
+        }
+        try (ResultSet resultSet = connection.getMetaData().getColumns("", schema, table, null)) {
+            while (resultSet.next()) {
+                String columnName = resultSet.getString("COLUMN_NAME");
+                String typeName = resultSet.getString("TYPE_NAME");
+                if (Objects.equals(typeName, "BIT")) {
+                    bitColumnName.add(columnName);
+                }
+            }
+        }
+        for (int i = 0; i < fieldNames.length; i++) {
+            String fieldName = fieldNames[i];
+            if (bitColumnName.contains(fieldName)) {
+                bitColumnIndex.add(i);
+            }
+        }
+        return bitColumnIndex;
     }
 
     /**

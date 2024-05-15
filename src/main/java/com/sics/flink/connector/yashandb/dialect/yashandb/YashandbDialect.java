@@ -2,7 +2,6 @@ package com.sics.flink.connector.yashandb.dialect.yashandb;
 
 import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
 import com.sics.flink.connector.yashandb.dialect.AbstractDialect;
-import com.sics.flink.connector.yashandb.internal.converter.YashandbRowConverter;
 import org.apache.flink.table.types.logical.LogicalTypeRoot;
 import org.apache.flink.table.types.logical.RowType;
 

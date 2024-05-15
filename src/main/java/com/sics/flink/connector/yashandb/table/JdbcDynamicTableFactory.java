@@ -19,6 +19,7 @@
 package com.sics.flink.connector.yashandb.table;
 
 import com.sics.flink.connector.yashandb.JdbcExecutionOptions;
+import com.sics.flink.connector.yashandb.constant.SinkSemantic;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialectLoader;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
@@ -49,7 +50,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.BULK_LOAD_ENABLE;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.DRIVER;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.INVERT_BIT_TYPE_DATA;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_CACHE_MAX_ROWS;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_CACHE_MISSING_KEY;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_CACHE_TTL;
@@ -66,6 +69,7 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_BUFFER_FLUSH_MAX_ROWS;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_MAX_RETRIES;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_PARALLELISM;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_SEMANTIC;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.TABLE_NAME;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.URL;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.USERNAME;
@@ -77,7 +81,7 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.USERN
 @Internal
 public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, DynamicTableSinkFactory {
 
-    public static final String IDENTIFIER = "jdbc";
+    public static final String IDENTIFIER = "YashanDB";
 
     @Override
     public DynamicTableSink createDynamicTableSink(Context context) {
@@ -98,7 +102,8 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
                 getJdbcDmlOptions(
                         jdbcOptions,
                         context.getPhysicalRowDataType(),
-                        context.getPrimaryKeyIndexes()),
+                        context.getPrimaryKeyIndexes(),config.get(INVERT_BIT_TYPE_DATA),
+                        config.get(BULK_LOAD_ENABLE)),
                 context.getPhysicalRowDataType());
     }
 
@@ -165,11 +170,14 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
         builder.withBatchSize(config.get(SINK_BUFFER_FLUSH_MAX_ROWS));
         builder.withBatchIntervalMs(config.get(SINK_BUFFER_FLUSH_INTERVAL).toMillis());
         builder.withMaxRetries(config.get(SINK_MAX_RETRIES));
+        builder.withSinkSemantic(SinkSemantic.fromName(config.get(SINK_SEMANTIC)));
         return builder.build();
     }
 
     private JdbcDmlOptions getJdbcDmlOptions(
-            InternalJdbcConnectionOptions jdbcOptions, DataType dataType, int[] primaryKeyIndexes) {
+            InternalJdbcConnectionOptions jdbcOptions, DataType dataType, int[] primaryKeyIndexes, boolean invertBitTypeData,
+            boolean bulkLoadEnable) {
+
 
         String[] keyFields =
                 Arrays.stream(primaryKeyIndexes)
@@ -181,6 +189,8 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
                 .withDialect(jdbcOptions.getDialect())
                 .withFieldNames(DataType.getFieldNames(dataType).toArray(new String[0]))
                 .withKeyFields(keyFields.length > 0 ? keyFields : null)
+                .withInvertBitTypeData(invertBitTypeData)
+                .withBulkLoadEnable(bulkLoadEnable)
                 .build();
     }
 
@@ -224,6 +234,8 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
         optionalOptions.add(DRIVER);
         optionalOptions.add(USERNAME);
         optionalOptions.add(PASSWORD);
+        optionalOptions.add(INVERT_BIT_TYPE_DATA);
+        optionalOptions.add(BULK_LOAD_ENABLE);
         optionalOptions.add(SCAN_PARTITION_COLUMN);
         optionalOptions.add(SCAN_PARTITION_LOWER_BOUND);
         optionalOptions.add(SCAN_PARTITION_UPPER_BOUND);
@@ -238,6 +250,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
         optionalOptions.add(SINK_BUFFER_FLUSH_INTERVAL);
         optionalOptions.add(SINK_MAX_RETRIES);
         optionalOptions.add(SINK_PARALLELISM);
+        optionalOptions.add(SINK_SEMANTIC);
         optionalOptions.add(MAX_RETRY_TIMEOUT);
         optionalOptions.add(LookupOptions.CACHE_TYPE);
         optionalOptions.add(LookupOptions.PARTIAL_CACHE_EXPIRE_AFTER_ACCESS);

@@ -166,6 +166,8 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
             StatementExecutorFactory<JdbcExec> statementExecutorFactory) throws IOException {
         JdbcExec exec = statementExecutorFactory.apply(getRuntimeContext());
         try {
+            // bulk load not auto commit.
+            connectionProvider.getConnection().setAutoCommit(false);
             exec.prepareStatements(connectionProvider.getConnection());
         } catch (SQLException e) {
             throw new IOException("unable to open JDBC writer", e);
@@ -207,7 +209,9 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
     @Override
     public synchronized void flush() throws IOException {
         checkFlushException();
-
+        long start = System.currentTimeMillis();
+        long bufferSize = jdbcStatementExecutor.getBufferSize();
+        LOG.info("start flush time:{}，flush batch size：{}", start, bufferSize);
         for (int i = 0; i <= executionOptions.getMaxRetries(); i++) {
             try {
                 attemptFlush();
@@ -237,6 +241,23 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
                 }
             }
         }
+        long startCommit = System.currentTimeMillis();
+        LOG.info(
+                "flush->commit consume time: {}, start commit，batch size：{}",
+                startCommit - start,
+                bufferSize);
+        try {
+            connectionProvider.getConnection().commit();
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+        long endCommit = System.currentTimeMillis();
+        LOG.info("commit consume time:{}，batch size：{}", endCommit - startCommit, bufferSize);
+        long end = endCommit - start;
+        if (end == 0) {
+            end = 1;
+        }
+        LOG.info("flush end, consume time:{}, speed:{} r/s", end, bufferSize / (end / 1000.0));
     }
 
     protected void attemptFlush() throws SQLException {

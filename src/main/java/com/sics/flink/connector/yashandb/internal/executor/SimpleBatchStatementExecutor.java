@@ -81,4 +81,9 @@ class SimpleBatchStatementExecutor<T, V> implements JdbcBatchStatementExecutor<T
             st = null;
         }
     }
+
+    @Override
+    public long getBufferSize() {
+        return batch.size();
+    }
 }

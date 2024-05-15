@@ -19,6 +19,7 @@
 package com.sics.flink.connector.yashandb.internal.executor;
 
 import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
+import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbRowConverter;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
 import com.sics.flink.connector.yashandb.statement.StatementFactory;
 import org.apache.flink.table.data.RowData;
@@ -51,6 +52,11 @@ public final class TableSimpleStatementExecutor implements JdbcBatchStatementExe
     @Override
     public void prepareStatements(Connection connection) throws SQLException {
         st = stmtFactory.createStatement(connection);
+        // YashanDB convertor support UDT need UDT TYPE, UDT TYPE need table name and connection
+        // query database, which operation in FieldNamedPreparedStatement.
+        if (converter instanceof YashandbRowConverter) {
+            ((YashandbRowConverter) converter).reCreateExternalConverter(st.getIndexUDTTypeMap());
+        }
     }
 
     @Override
@@ -70,5 +76,10 @@ public final class TableSimpleStatementExecutor implements JdbcBatchStatementExe
             st.close();
             st = null;
         }
+    }
+
+    @Override
+    public long getBufferSize() {
+        return 0;
     }
 }

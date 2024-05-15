@@ -19,6 +19,8 @@
 package com.sics.flink.connector.yashandb.internal.executor;
 
 import org.apache.flink.table.data.RowData;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -37,6 +39,7 @@ public final class TableBufferedStatementExecutor implements JdbcBatchStatementE
     private final JdbcBatchStatementExecutor<RowData> statementExecutor;
     private final Function<RowData, RowData> valueTransform;
     private final List<RowData> buffer = new ArrayList<>();
+    private static final Logger LOG = LoggerFactory.getLogger(TableBufferedStatementExecutor.class);
 
     public TableBufferedStatementExecutor(
             JdbcBatchStatementExecutor<RowData> statementExecutor,
@@ -58,15 +61,29 @@ public final class TableBufferedStatementExecutor implements JdbcBatchStatementE
 
     @Override
     public void executeBatch() throws SQLException {
+        long start = System.currentTimeMillis();
+        LOG.info("start add batch, batch size: {}, batch time: {}", buffer.size(), start);
         for (RowData value : buffer) {
             statementExecutor.addToBatch(value);
         }
+        long batchEnd = System.currentTimeMillis();
+        LOG.info("end batch , batch size: {}, consume time: {}", buffer.size(), batchEnd - start);
         statementExecutor.executeBatch();
+        long executeBatchEnd = System.currentTimeMillis();
+        LOG.info(
+                "end execute , batch size: {}, consume time: {}",
+                buffer.size(),
+                executeBatchEnd - batchEnd);
         buffer.clear();
     }
 
     @Override
     public void closeStatements() throws SQLException {
         statementExecutor.closeStatements();
+    }
+
+    @Override
+    public long getBufferSize() {
+        return buffer.size();
     }
 }

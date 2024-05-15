@@ -132,4 +132,9 @@ public final class InsertOrUpdateJdbcExecutor<R, K, V> implements JdbcBatchState
             }
         }
     }
+
+    @Override
+    public long getBufferSize() {
+        return batch.size();
+    }
 }

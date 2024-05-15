@@ -85,4 +85,9 @@ class KeyedBatchStatementExecutor<T, K> implements JdbcBatchStatementExecutor<T>
             st = null;
         }
     }
+
+    @Override
+    public long getBufferSize() {
+        return batch.size();
+    }
 }

@@ -18,6 +18,7 @@
 
 package com.sics.flink.connector.yashandb.table;
 
+import com.sics.flink.connector.yashandb.constant.SinkSemantic;
 import org.apache.flink.annotation.PublicEvolving;
 import org.apache.flink.configuration.ConfigOption;
 import org.apache.flink.configuration.ConfigOptions;
@@ -53,6 +54,18 @@ public class JdbcConnectorOptions {
                     .stringType()
                     .noDefaultValue()
                     .withDescription("The JDBC password.");
+
+    public static final ConfigOption<Boolean> INVERT_BIT_TYPE_DATA =
+            ConfigOptions.key("invert-bit-type-data")
+                    .booleanType()
+                    .defaultValue(true)
+                    .withDescription("The JDBC invert bit type data.");
+
+    public static final ConfigOption<Boolean> BULK_LOAD_ENABLE =
+            ConfigOptions.key("bulk-load-enable")
+                    .booleanType()
+                    .defaultValue(false)
+                    .withDescription("The YashanDB JDBC bulk load mode, only support lsc table.");
 
     public static final ConfigOption<String> DRIVER =
             ConfigOptions.key("driver")
@@ -172,6 +185,13 @@ public class JdbcConnectorOptions {
                     .intType()
                     .defaultValue(3)
                     .withDescription("The max retry times if writing records to database failed.");
+
+    public static final ConfigOption<String> SINK_SEMANTIC =
+            ConfigOptions.key("sink.semantic")
+                    .stringType()
+                    .defaultValue(SinkSemantic.AT_LEAST_ONCE.getName())
+                    .withDescription(
+                            "Fault tolerance guarantee. `at-least-once` or `exactly-once`");
 
     private JdbcConnectorOptions() {}
 }

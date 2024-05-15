@@ -42,6 +42,7 @@ import org.apache.flink.table.types.logical.RowType;
 
 import java.io.Serializable;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.function.Function;
 
 import static org.apache.flink.table.data.RowData.createFieldGetter;
@@ -106,11 +107,31 @@ public class JdbcOutputFormatBuilder implements Serializable {
                     JdbcOutputFormat.RecordExtractor.identity());
         } else {
             // append only query
-            final String sql =
-                    dmlOptions
-                            .getDialect()
-                            .getInsertIntoStatement(
-                                    dmlOptions.getTableName(), dmlOptions.getFieldNames());
+            boolean bulkLoadEnable = dmlOptions.isBulkLoadEnable();
+            String sql;
+            if (bulkLoadEnable) {
+                Optional<String> bulkLoadStatement =
+                        dmlOptions
+                                .getDialect()
+                                .getBulkLoadStatement(
+                                        dmlOptions.getTableName(),
+                                        dmlOptions.getFieldNames(),
+                                        null);
+                sql =
+                        bulkLoadStatement.orElseGet(
+                                () ->
+                                        dmlOptions
+                                                .getDialect()
+                                                .getInsertIntoStatement(
+                                                        dmlOptions.getTableName(),
+                                                        dmlOptions.getFieldNames()));
+            } else {
+                sql =
+                        dmlOptions
+                                .getDialect()
+                                .getInsertIntoStatement(
+                                        dmlOptions.getTableName(), dmlOptions.getFieldNames());
+            }
             return new JdbcOutputFormat<>(
                     new SimpleJdbcConnectionProvider(jdbcOptions),
                     executionOptions,
@@ -118,10 +139,12 @@ public class JdbcOutputFormatBuilder implements Serializable {
                             createSimpleBufferedExecutor(
                                     ctx,
                                     dmlOptions.getDialect(),
+                                    dmlOptions.getTableName(),
                                     dmlOptions.getFieldNames(),
                                     logicalTypes,
                                     sql,
-                                    rowDataTypeInformation),
+                                    rowDataTypeInformation,
+                                    dmlOptions.isInvertBitTypeData()),
                     JdbcOutputFormat.RecordExtractor.identity());
         }
     }
@@ -156,8 +179,10 @@ public class JdbcOutputFormatBuilder implements Serializable {
                         fieldTypes,
                         pkFields,
                         pkNames,
-                        pkTypes),
-                createDeleteExecutor(dialect, tableName, pkNames, pkTypes),
+                        pkTypes,
+                        opt),
+                createDeleteExecutor(
+                        dialect, tableName, pkNames, pkTypes, opt.isInvertBitTypeData()),
                 createRowKeyExtractor(fieldTypes, pkFields),
                 valueTransform);
     }
@@ -165,14 +190,17 @@ public class JdbcOutputFormatBuilder implements Serializable {
     private static JdbcBatchStatementExecutor<RowData> createSimpleBufferedExecutor(
             RuntimeContext ctx,
             JdbcDialect dialect,
+            String tableName,
             String[] fieldNames,
             LogicalType[] fieldTypes,
             String sql,
-            TypeInformation<RowData> rowDataTypeInfo) {
+            TypeInformation<RowData> rowDataTypeInfo,
+            boolean isInvertBitTypeData) {
         final TypeSerializer<RowData> typeSerializer =
                 rowDataTypeInfo.createSerializer(ctx.getExecutionConfig());
         return new TableBufferedStatementExecutor(
-                createSimpleRowExecutor(dialect, fieldNames, fieldTypes, sql),
+                createSimpleRowExecutor(
+                        dialect, tableName, fieldNames, fieldTypes, sql, isInvertBitTypeData),
                 ctx.getExecutionConfig().isObjectReuseEnabled()
                         ? typeSerializer::copy
                         : Function.identity());
@@ -185,9 +213,20 @@ public class JdbcOutputFormatBuilder implements Serializable {
             LogicalType[] fieldTypes,
             int[] pkFields,
             String[] pkNames,
-            LogicalType[] pkTypes) {
-        return dialect.getUpsertStatement(tableName, fieldNames, pkNames)
-                .map(sql -> createSimpleRowExecutor(dialect, fieldNames, fieldTypes, sql))
+            LogicalType[] pkTypes,
+            JdbcDmlOptions opt) {
+        return (opt.isBulkLoadEnable()
+                ? dialect.getBulkLoadStatement(tableName, fieldNames, pkNames)
+                : dialect.getUpsertStatement(tableName, fieldNames, pkNames))
+                .map(
+                        sql ->
+                                createSimpleRowExecutor(
+                                        dialect,
+                                        tableName,
+                                        fieldNames,
+                                        fieldTypes,
+                                        sql,
+                                        opt.isInvertBitTypeData()))
                 .orElseGet(
                         () ->
                                 createInsertOrUpdateExecutor(
@@ -197,21 +236,33 @@ public class JdbcOutputFormatBuilder implements Serializable {
                                         fieldTypes,
                                         pkFields,
                                         pkNames,
-                                        pkTypes));
+                                        pkTypes,
+                                        opt.isBulkLoadEnable()));
     }
 
     private static JdbcBatchStatementExecutor<RowData> createDeleteExecutor(
-            JdbcDialect dialect, String tableName, String[] pkNames, LogicalType[] pkTypes) {
+            JdbcDialect dialect,
+            String tableName,
+            String[] pkNames,
+            LogicalType[] pkTypes,
+            boolean isInvertBitTypeData) {
         String deleteSql = dialect.getDeleteStatement(tableName, pkNames);
-        return createSimpleRowExecutor(dialect, pkNames, pkTypes, deleteSql);
+        return createSimpleRowExecutor(
+                dialect, tableName, pkNames, pkTypes, deleteSql, isInvertBitTypeData);
     }
 
     private static JdbcBatchStatementExecutor<RowData> createSimpleRowExecutor(
-            JdbcDialect dialect, String[] fieldNames, LogicalType[] fieldTypes, final String sql) {
+            JdbcDialect dialect,
+            String tableName,
+            String[] fieldNames,
+            LogicalType[] fieldTypes,
+            final String sql,
+            boolean isInvertBitTypeData) {
         final JdbcRowConverter rowConverter = dialect.getRowConverter(RowType.of(fieldTypes));
         return new TableSimpleStatementExecutor(
                 connection ->
-                        FieldNamedPreparedStatement.prepareStatement(connection, sql, fieldNames),
+                        FieldNamedPreparedStatement.prepareStatement(
+                                connection, sql, fieldNames, tableName,isInvertBitTypeData),
                 rowConverter);
     }
 
@@ -222,20 +273,21 @@ public class JdbcOutputFormatBuilder implements Serializable {
             LogicalType[] fieldTypes,
             int[] pkFields,
             String[] pkNames,
-            LogicalType[] pkTypes) {
+            LogicalType[] pkTypes,
+            boolean isInvertBitTypeData) {
         final String existStmt = dialect.getRowExistsStatement(tableName, pkNames);
         final String insertStmt = dialect.getInsertIntoStatement(tableName, fieldNames);
         final String updateStmt = dialect.getUpdateStatement(tableName, fieldNames, pkNames);
         return new TableInsertOrUpdateStatementExecutor(
                 connection ->
                         FieldNamedPreparedStatement.prepareStatement(
-                                connection, existStmt, pkNames),
+                                connection, existStmt, pkNames,tableName,isInvertBitTypeData),
                 connection ->
                         FieldNamedPreparedStatement.prepareStatement(
-                                connection, insertStmt, fieldNames),
+                                connection, insertStmt, fieldNames,tableName,isInvertBitTypeData),
                 connection ->
                         FieldNamedPreparedStatement.prepareStatement(
-                                connection, updateStmt, fieldNames),
+                                connection, updateStmt, fieldNames,tableName,isInvertBitTypeData),
                 dialect.getRowConverter(RowType.of(pkTypes)),
                 dialect.getRowConverter(RowType.of(fieldTypes)),
                 dialect.getRowConverter(RowType.of(fieldTypes)),

@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.internal.converter;
+package com.sics.flink.connector.yashandb.dialect.yashandb;
 
 import com.sics.flink.connector.yashandb.converter.AbstractJdbcRowConverter;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;

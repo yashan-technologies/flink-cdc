@@ -17,6 +17,7 @@
 
 package com.sics.flink.connector.yashandb;
 
+import com.sics.flink.connector.yashandb.constant.SinkSemantic;
 import org.apache.flink.annotation.PublicEvolving;
 import org.apache.flink.util.Preconditions;
 
@@ -33,12 +34,15 @@ public class JdbcExecutionOptions implements Serializable {
     private final long batchIntervalMs;
     private final int batchSize;
     private final int maxRetries;
+    private final SinkSemantic sinkSemantic;
 
-    private JdbcExecutionOptions(long batchIntervalMs, int batchSize, int maxRetries) {
+    private JdbcExecutionOptions(
+            long batchIntervalMs, int batchSize, int maxRetries, SinkSemantic sinkSemantic) {
         Preconditions.checkArgument(maxRetries >= 0);
         this.batchIntervalMs = batchIntervalMs;
         this.batchSize = batchSize;
         this.maxRetries = maxRetries;
+        this.sinkSemantic = sinkSemantic;
     }
 
     public long getBatchIntervalMs() {
@@ -51,6 +55,10 @@ public class JdbcExecutionOptions implements Serializable {
 
     public int getMaxRetries() {
         return maxRetries;
+    }
+
+    public SinkSemantic getSinkSemantic() {
+        return sinkSemantic;
     }
 
     @Override
@@ -86,6 +94,7 @@ public class JdbcExecutionOptions implements Serializable {
         private long intervalMs = DEFAULT_INTERVAL_MILLIS;
         private int size = DEFAULT_SIZE;
         private int maxRetries = DEFAULT_MAX_RETRY_TIMES;
+        private SinkSemantic sinkSemantic = SinkSemantic.AT_LEAST_ONCE;
 
         public Builder withBatchSize(int size) {
             this.size = size;
@@ -102,8 +111,14 @@ public class JdbcExecutionOptions implements Serializable {
             return this;
         }
 
+
+        public Builder withSinkSemantic(SinkSemantic sinkSemantic) {
+            this.sinkSemantic = sinkSemantic;
+            return this;
+        }
+
         public JdbcExecutionOptions build() {
-            return new JdbcExecutionOptions(intervalMs, size, maxRetries);
+            return new JdbcExecutionOptions(intervalMs, size, maxRetries, sinkSemantic);
         }
     }
 }

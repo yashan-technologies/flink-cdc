@@ -21,6 +21,7 @@ package com.sics.flink.connector.yashandb.statement;
 import org.apache.flink.annotation.PublicEvolving;
 
 import java.math.BigDecimal;
+import java.sql.Array;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -28,6 +29,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Time;
 import java.sql.Timestamp;
+import java.util.Map;
 
 /**
  * This is a wrapper around {@link PreparedStatement} and allows the users to set parameters by name
@@ -68,8 +70,8 @@ public interface FieldNamedPreparedStatement extends AutoCloseable {
      * @param fieldNames the field names in schema order used as the parameter names
      */
     static FieldNamedPreparedStatement prepareStatement(
-            Connection connection, String sql, String[] fieldNames) throws SQLException {
-        return FieldNamedPreparedStatementImpl.prepareStatement(connection, sql, fieldNames, "", 0);
+            Connection connection, String sql, String[] fieldNames,String tableName, boolean isInvertBitTypeData) throws SQLException {
+        return FieldNamedPreparedStatementImpl.prepareStatement(connection, sql, fieldNames, "", 0,tableName,isInvertBitTypeData);
     }
 
     static FieldNamedPreparedStatement prepareStatement(
@@ -77,11 +79,17 @@ public interface FieldNamedPreparedStatement extends AutoCloseable {
             String sql,
             String[] fieldNames,
             String additionalPredicates,
-            int numberOfDynamicParams)
+            int numberOfDynamicParams,String tableName, boolean isInvertBitTypeData)
             throws SQLException {
         return FieldNamedPreparedStatementImpl.prepareStatement(
-                connection, sql, fieldNames, additionalPredicates, numberOfDynamicParams);
+                connection, sql, fieldNames, additionalPredicates, numberOfDynamicParams,tableName,isInvertBitTypeData);
     }
+
+    /** get indexUDTTypeMap. */
+    Map<Integer, String> getIndexUDTTypeMap();
+
+    /** get PreparedStatement. */
+    PreparedStatement getPreparedStatement();
 
     /**
      * Clears the current parameter values immediately.
@@ -246,6 +254,14 @@ public interface FieldNamedPreparedStatement extends AutoCloseable {
      * @see PreparedStatement#setObject(int, Object)
      */
     void setObject(int fieldIndex, Object x) throws SQLException;
+
+    /**
+     * Sets the value of the designated parameter using the given array.
+     *
+     * @see PreparedStatement#setObject(int, Object)
+     */
+    void setArray(int fieldIndex, Array x) throws SQLException;
+
 
     /**
      * Releases this <code>Statement</code> object's database and JDBC resources immediately instead

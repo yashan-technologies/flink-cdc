@@ -35,6 +35,8 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
     @Nullable private final String[] keyFields;
     private final String tableName;
     private final JdbcDialect dialect;
+    private final boolean invertBitTypeData;
+    private final boolean bulkLoadEnable;
 
     public static JdbcDmlOptionsBuilder builder() {
         return new JdbcDmlOptionsBuilder();
@@ -45,12 +47,16 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
             JdbcDialect dialect,
             String[] fieldNames,
             int[] fieldTypes,
-            String[] keyFields) {
+            String[] keyFields,
+            boolean invertBitTypeData,
+            boolean bulkLoadEnable) {
         super(fieldTypes);
         this.tableName = Preconditions.checkNotNull(tableName, "table is empty");
         this.dialect = Preconditions.checkNotNull(dialect, "dialect is empty");
         this.fieldNames = Preconditions.checkNotNull(fieldNames, "field names is empty");
         this.keyFields = keyFields;
+        this.invertBitTypeData = invertBitTypeData;
+        this.bulkLoadEnable = bulkLoadEnable;
     }
 
     public String getTableName() {
@@ -67,6 +73,14 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
 
     public Optional<String[]> getKeyFields() {
         return Optional.ofNullable(keyFields);
+    }
+
+    public boolean isInvertBitTypeData() {
+        return invertBitTypeData;
+    }
+
+    public boolean isBulkLoadEnable() {
+        return bulkLoadEnable;
     }
 
     @Override
@@ -99,6 +113,8 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
         private String[] fieldNames;
         private String[] keyFields;
         private JdbcDialect dialect;
+        private boolean invertBitTypeData;
+        private boolean bulkLoadEnable;
 
         @Override
         protected JdbcDmlOptionsBuilder self() {
@@ -134,9 +150,20 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
             this.dialect = dialect;
             return self();
         }
+        public JdbcDmlOptionsBuilder withInvertBitTypeData(boolean invertBitTypeData) {
+            this.invertBitTypeData = invertBitTypeData;
+            return self();
+        }
+
+        public JdbcDmlOptionsBuilder withBulkLoadEnable(boolean bulkLoadEnable) {
+            this.bulkLoadEnable = bulkLoadEnable;
+            return self();
+        }
 
         public JdbcDmlOptions build() {
-            return new JdbcDmlOptions(tableName, dialect, fieldNames, fieldTypes, keyFields);
+            return new JdbcDmlOptions(tableName, dialect, fieldNames, fieldTypes, keyFields,
+                    invertBitTypeData,
+                    bulkLoadEnable);
         }
 
         static String[] concat(String first, String... next) {

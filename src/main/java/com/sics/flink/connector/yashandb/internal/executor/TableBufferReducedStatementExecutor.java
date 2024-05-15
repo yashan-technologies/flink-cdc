@@ -21,6 +21,8 @@ package com.sics.flink.connector.yashandb.internal.executor;
 import org.apache.flink.api.java.tuple.Tuple2;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.types.RowKind;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -41,6 +43,8 @@ public final class TableBufferReducedStatementExecutor
     private final Function<RowData, RowData> valueTransform;
     // the mapping is [KEY, <+/-, VALUE>]
     private final Map<RowData, Tuple2<Boolean, RowData>> reduceBuffer = new HashMap<>();
+    private static final Logger LOG =
+            LoggerFactory.getLogger(TableBufferReducedStatementExecutor.class);
 
     public TableBufferReducedStatementExecutor(
             JdbcBatchStatementExecutor<RowData> upsertExecutor,
@@ -90,6 +94,8 @@ public final class TableBufferReducedStatementExecutor
 
     @Override
     public void executeBatch() throws SQLException {
+        long start = System.currentTimeMillis();
+        LOG.info("start add batch, batch size: {}, batch time: {}", reduceBuffer.size(), start);
         for (Map.Entry<RowData, Tuple2<Boolean, RowData>> entry : reduceBuffer.entrySet()) {
             if (entry.getValue().f0) {
                 upsertExecutor.addToBatch(entry.getValue().f1);
@@ -98,8 +104,18 @@ public final class TableBufferReducedStatementExecutor
                 deleteExecutor.addToBatch(entry.getKey());
             }
         }
+        long batchEnd = System.currentTimeMillis();
+        LOG.info(
+                "end batch , batch size: {}, consume time: {}",
+                reduceBuffer.size(),
+                batchEnd - start);
         upsertExecutor.executeBatch();
         deleteExecutor.executeBatch();
+        long excuteBatchEnd = System.currentTimeMillis();
+        LOG.info(
+                "end execute , batch size: {}, consume time: {}",
+                reduceBuffer.size(),
+                excuteBatchEnd - batchEnd);
         reduceBuffer.clear();
     }
 
@@ -107,5 +123,10 @@ public final class TableBufferReducedStatementExecutor
     public void closeStatements() throws SQLException {
         upsertExecutor.closeStatements();
         deleteExecutor.closeStatements();
+    }
+
+    @Override
+    public long getBufferSize() {
+        return reduceBuffer.size();
     }
 }

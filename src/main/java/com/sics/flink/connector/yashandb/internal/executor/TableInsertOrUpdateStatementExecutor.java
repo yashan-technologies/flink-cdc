@@ -114,4 +114,9 @@ public final class TableInsertOrUpdateStatementExecutor
             }
         }
     }
+
+    @Override
+    public long getBufferSize() {
+        return 0;
+    }
 }

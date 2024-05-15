@@ -58,6 +58,7 @@ public class JdbcRowDataLookupFunction extends LookupFunction {
     private static final long serialVersionUID = 2L;
 
     private final String query;
+    private final String tableName;
     private final JdbcConnectionProvider connectionProvider;
     private final String[] keyNames;
     private final int maxRetryTimes;
@@ -103,6 +104,7 @@ public class JdbcRowDataLookupFunction extends LookupFunction {
         this.query =
                 options.getDialect()
                         .getSelectFromStatement(options.getTableName(), fieldNames, keyNames);
+        this.tableName = options.getTableName();
         JdbcDialect jdbcDialect = options.getDialect();
         this.jdbcRowConverter = jdbcDialect.getRowConverter(rowType);
         this.lookupKeyRowConverter =
@@ -199,9 +201,10 @@ public class JdbcRowDataLookupFunction extends LookupFunction {
                 additionalPredicates = " AND " + joinedConditions;
             }
         }
+        // isInvertBitTypeData is false , because sql is query sql, not insert or update.
         statement =
                 FieldNamedPreparedStatement.prepareStatement(
-                        dbConn, query, keyNames, additionalPredicates, pushdownParams.length);
+                        dbConn, query, keyNames,tableName, false);
     }
 
     @Override

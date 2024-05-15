@@ -99,6 +99,15 @@ public interface JdbcDialect extends Serializable {
             String tableName, String[] fieldNames, String[] uniqueKeyFields);
 
     /**
+     * Bulk load mode,enable it through the connector option bulk-load-enable=true. If it is false,
+     * go to upsert mode.
+     *
+     * @return The bulk load statement if supported, otherwise None.
+     */
+    Optional<String> getBulkLoadStatement(
+            String tableName, String[] fieldNames, String[] uniqueKeyFields);
+
+    /**
      * Generates a query to determine if a row exists in the table. The returned string will be used
      * as a {@link java.sql.PreparedStatement}.
      *

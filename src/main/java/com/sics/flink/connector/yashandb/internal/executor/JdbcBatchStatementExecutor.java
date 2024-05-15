@@ -40,6 +40,8 @@ public interface JdbcBatchStatementExecutor<T> {
     /** Close JDBC related statements. */
     void closeStatements() throws SQLException;
 
+    long getBufferSize();
+
     static <T, K> JdbcBatchStatementExecutor<T> keyed(
             String sql, Function<T, K> keyExtractor, JdbcStatementBuilder<K> statementBuilder) {
         return new KeyedBatchStatementExecutor<>(sql, keyExtractor, statementBuilder);

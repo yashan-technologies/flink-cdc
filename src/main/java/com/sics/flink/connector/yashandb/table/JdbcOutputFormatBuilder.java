@@ -270,7 +270,7 @@ public class JdbcOutputFormatBuilder implements Serializable {
         return new TableSimpleStatementExecutor(
                 connection ->
                         FieldNamedPreparedStatement.prepareStatement(
-                                connection, sql, fieldNames, tableName,isInvertBitTypeData),
+                                connection, sql, fieldNames,schemaName, tableName,isInvertBitTypeData),
                 rowConverter);
     }
 
@@ -290,13 +290,13 @@ public class JdbcOutputFormatBuilder implements Serializable {
         return new TableInsertOrUpdateStatementExecutor(
                 connection ->
                         FieldNamedPreparedStatement.prepareStatement(
-                                connection, existStmt, pkNames,tableName,isInvertBitTypeData),
+                                connection, existStmt, pkNames, schemaName, tableName,isInvertBitTypeData),
                 connection ->
                         FieldNamedPreparedStatement.prepareStatement(
-                                connection, insertStmt, fieldNames,tableName,isInvertBitTypeData),
+                                connection, insertStmt, fieldNames, schemaName, tableName,isInvertBitTypeData),
                 connection ->
                         FieldNamedPreparedStatement.prepareStatement(
-                                connection, updateStmt, fieldNames,tableName,isInvertBitTypeData),
+                                connection, updateStmt, fieldNames, schemaName, tableName,isInvertBitTypeData),
                 dialect.getRowConverter(RowType.of(pkTypes)),
                 dialect.getRowConverter(RowType.of(fieldTypes)),
                 dialect.getRowConverter(RowType.of(fieldTypes)),

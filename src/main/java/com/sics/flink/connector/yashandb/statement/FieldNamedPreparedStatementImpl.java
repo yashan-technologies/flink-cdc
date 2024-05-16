@@ -235,7 +235,10 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
             String sql,
             String[] fieldNames,
             String additionalPredicates,
-            int numberOfDynamicParams,String tableMame,boolean isInvertBitTypeData)
+            int numberOfDynamicParams,
+            String schemaName,
+            String tableMame,
+            boolean isInvertBitTypeData)
             throws SQLException {
 
         checkNotNull(connection, "connection must not be null.");
@@ -243,7 +246,7 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
         checkNotNull(fieldNames, "fieldNames must not be null.");
         // For YashanDB query bit column name, due to the difference in large and small end.
         // between Yashan's bit type data and MySQL's bit type data.
-        Set<Integer> bitColumnIndex = getBitColumnIndex(connection, tableMame, fieldNames);
+        Set<Integer> bitColumnIndex = getBitColumnIndex(connection, schemaName, tableMame, fieldNames);
 
 
             if (sql.contains("?")) {
@@ -283,8 +286,8 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
         }
 
         return new FieldNamedPreparedStatementImpl(
-                connection.prepareStatement(parsedSQL), indexMapping,bitColumnIndex,
-                isInvertBitTypeData,getIndexUDTTypeMap(connection, tableMame, fieldNames));
+                preparedStatement, indexMapping, bitColumnIndex,
+                isInvertBitTypeData,getIndexUDTTypeMap(connection, schemaName, tableMame, fieldNames));
     }
 
     @Override
@@ -299,38 +302,20 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
 
     private static @Nonnull
     Map<Integer, String> getIndexUDTTypeMap(
-            Connection connection, String tableName, String[] fieldNames) throws SQLException {
+            Connection connection,String schemaName, String tableName, String[] fieldNames) throws SQLException {
         if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
             return new HashMap<>();
         }
         if (tableName == null) {
             return new HashMap<>();
         }
-        String[] split = tableName.split("\\.");
-        String schema;
-        String table;
-        if (split.length > 1) {
-            schema = split[0];
-            table = split[1];
-        } else {
-            schema = connection.getSchema();
-            table = split[0];
-        }
         Map<Integer, String> indexUDTTypeMap = new HashMap<>();
         Map<String, String> columnUDTTypeMap = new HashMap<>();
-        if (schema.charAt(0) == Constant.QUOTE_CHAR
-                && schema.charAt(schema.length() - 1) == Constant.QUOTE_CHAR) {
-            schema = schema.substring(1, schema.length() - 1);
-        }
 
-        if (table.charAt(0) == Constant.QUOTE_CHAR
-                && table.charAt(table.length() - 1) == Constant.QUOTE_CHAR) {
-            table = table.substring(1, table.length() - 1);
-        }
         try (Statement statement = connection.createStatement();
              ResultSet resultSet =
                      statement.executeQuery(
-                             String.format(Constant.QUERY_UDT_TYPE_SQL, schema, table))) {
+                             String.format(Constant.QUERY_UDT_TYPE_SQL, schemaName, tableName))) {
             while (resultSet.next()) {
                 String columnName = resultSet.getString(1);
                 String typeName = resultSet.getString(2);
@@ -357,7 +342,7 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
      * @return bit column index set
      */
     private static @Nonnull Set<Integer> getBitColumnIndex(
-            Connection connection, String tableName, String[] fieldNames) throws SQLException {
+            Connection connection,String schemaName, String tableName, String[] fieldNames) throws SQLException {
         // 不是YashanDB Jdbc 就直接返回
         if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
             return new HashSet<>();
@@ -365,28 +350,9 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
         if (tableName == null) {
             return new HashSet<>();
         }
-        String[] split = tableName.split("\\.");
-        String schema;
-        String table;
-        if (split.length > 1) {
-            schema = split[0];
-            table = split[1];
-        } else {
-            schema = connection.getSchema();
-            table = split[0];
-        }
         Set<Integer> bitColumnIndex = new HashSet<>();
         Set<String> bitColumnName = new HashSet<>();
-        if (schema.charAt(0) == Constant.QUOTE_CHAR
-                && schema.charAt(schema.length() - 1) == Constant.QUOTE_CHAR) {
-            schema = schema.substring(1, schema.length() - 1);
-        }
-
-        if (table.charAt(0) == Constant.QUOTE_CHAR
-                && table.charAt(table.length() - 1) == Constant.QUOTE_CHAR) {
-            table = table.substring(1, table.length() - 1);
-        }
-        try (ResultSet resultSet = connection.getMetaData().getColumns("", schema, table, null)) {
+        try (ResultSet resultSet = connection.getMetaData().getColumns("", schemaName, tableName, null)) {
             while (resultSet.next()) {
                 String columnName = resultSet.getString("COLUMN_NAME");
                 String typeName = resultSet.getString("TYPE_NAME");

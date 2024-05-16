@@ -70,8 +70,8 @@ public interface FieldNamedPreparedStatement extends AutoCloseable {
      * @param fieldNames the field names in schema order used as the parameter names
      */
     static FieldNamedPreparedStatement prepareStatement(
-            Connection connection, String sql, String[] fieldNames,String tableName, boolean isInvertBitTypeData) throws SQLException {
-        return FieldNamedPreparedStatementImpl.prepareStatement(connection, sql, fieldNames, "", 0,tableName,isInvertBitTypeData);
+            Connection connection, String sql, String[] fieldNames,String schemaName, String tableName, boolean isInvertBitTypeData) throws SQLException {
+        return FieldNamedPreparedStatementImpl.prepareStatement(connection, sql, fieldNames, "", 0, schemaName, tableName,isInvertBitTypeData);
     }
 
     static FieldNamedPreparedStatement prepareStatement(
@@ -79,10 +79,10 @@ public interface FieldNamedPreparedStatement extends AutoCloseable {
             String sql,
             String[] fieldNames,
             String additionalPredicates,
-            int numberOfDynamicParams,String tableName, boolean isInvertBitTypeData)
+            int numberOfDynamicParams,String schemaName, String tableName, boolean isInvertBitTypeData)
             throws SQLException {
         return FieldNamedPreparedStatementImpl.prepareStatement(
-                connection, sql, fieldNames, additionalPredicates, numberOfDynamicParams,tableName,isInvertBitTypeData);
+                connection, sql, fieldNames, additionalPredicates, numberOfDynamicParams, schemaName, tableName,isInvertBitTypeData);
     }
 
     /** get indexUDTTypeMap. */

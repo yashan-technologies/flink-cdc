@@ -103,7 +103,7 @@ public class JdbcRowDataLookupFunction extends LookupFunction {
         this.maxRetryTimes = maxRetryTimes;
         this.query =
                 options.getDialect()
-                        .getSelectFromStatement(options.getTableName(), fieldNames, keyNames);
+                        .getSelectFromStatement(options.getSchemaName(), options.getTableName(), fieldNames, keyNames);
         this.tableName = options.getTableName();
         JdbcDialect jdbcDialect = options.getDialect();
         this.jdbcRowConverter = jdbcDialect.getRowConverter(rowType);

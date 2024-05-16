@@ -43,6 +43,12 @@ public class JdbcConnectorOptions {
                     .noDefaultValue()
                     .withDescription("The JDBC table name.");
 
+    public static final ConfigOption<String> SCHEMA_NAME =
+            ConfigOptions.key("schema-name")
+                    .stringType()
+                    .noDefaultValue()
+                    .withDescription("The JDBC schema name.");
+
     public static final ConfigOption<String> USERNAME =
             ConfigOptions.key("username")
                     .stringType()

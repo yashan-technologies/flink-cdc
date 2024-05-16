@@ -113,7 +113,7 @@ public abstract class AbstractDialect implements JdbcDialect {
      * }</pre>
      */
     @Override
-    public String getInsertIntoStatement(String tableName, String[] fieldNames) {
+    public String getInsertIntoStatement(String schemaName, String tableName, String[] fieldNames) {
         String columns =
                 Arrays.stream(fieldNames)
                         .map(this::quoteIdentifier)
@@ -121,6 +121,7 @@ public abstract class AbstractDialect implements JdbcDialect {
         String placeholders =
                 Arrays.stream(fieldNames).map(f -> ":" + f).collect(Collectors.joining(", "));
         return "INSERT INTO "
+                + quoteIdentifier(schemaName)+"."
                 + quoteIdentifier(tableName)
                 + "("
                 + columns
@@ -140,7 +141,7 @@ public abstract class AbstractDialect implements JdbcDialect {
      * }</pre>
      */
     @Override
-    public String getUpdateStatement(
+    public String getUpdateStatement(String schemaName,
             String tableName, String[] fieldNames, String[] conditionFields) {
         String setClause =
                 Arrays.stream(fieldNames)
@@ -151,6 +152,7 @@ public abstract class AbstractDialect implements JdbcDialect {
                         .map(f -> format("%s = :%s", quoteIdentifier(f), f))
                         .collect(Collectors.joining(" AND "));
         return "UPDATE "
+                + quoteIdentifier(schemaName)+"."
                 + quoteIdentifier(tableName)
                 + " SET "
                 + setClause
@@ -167,12 +169,12 @@ public abstract class AbstractDialect implements JdbcDialect {
      * }</pre>
      */
     @Override
-    public String getDeleteStatement(String tableName, String[] conditionFields) {
+    public String getDeleteStatement(String schemaName,String tableName, String[] conditionFields) {
         String conditionClause =
                 Arrays.stream(conditionFields)
                         .map(f -> format("%s = :%s", quoteIdentifier(f), f))
                         .collect(Collectors.joining(" AND "));
-        return "DELETE FROM " + quoteIdentifier(tableName) + " WHERE " + conditionClause;
+        return "DELETE FROM " + quoteIdentifier(schemaName)+"."+quoteIdentifier(tableName) + " WHERE " + conditionClause;
     }
 
     /**
@@ -185,7 +187,7 @@ public abstract class AbstractDialect implements JdbcDialect {
      * }</pre>
      */
     @Override
-    public String getSelectFromStatement(
+    public String getSelectFromStatement(String schemaName,
             String tableName, String[] selectFields, String[] conditionFields) {
         String selectExpressions =
                 Arrays.stream(selectFields)
@@ -198,6 +200,7 @@ public abstract class AbstractDialect implements JdbcDialect {
         return "SELECT "
                 + selectExpressions
                 + " FROM "
+                + quoteIdentifier(schemaName)+"."
                 + quoteIdentifier(tableName)
                 + (conditionFields.length > 0 ? " WHERE " + fieldExpressions : "");
     }
@@ -212,12 +215,12 @@ public abstract class AbstractDialect implements JdbcDialect {
      * }</pre>
      */
     @Override
-    public String getRowExistsStatement(String tableName, String[] conditionFields) {
+    public String getRowExistsStatement(String schemaName, String tableName, String[] conditionFields) {
         String fieldExpressions =
                 Arrays.stream(conditionFields)
                         .map(f -> format("%s = :%s", quoteIdentifier(f), f))
                         .collect(Collectors.joining(" AND "));
-        return "SELECT 1 FROM " + quoteIdentifier(tableName) + " WHERE " + fieldExpressions;
+        return "SELECT 1 FROM " + quoteIdentifier(schemaName)+"."+quoteIdentifier(tableName) + " WHERE " + fieldExpressions;
     }
 
     /**

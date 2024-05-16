@@ -95,7 +95,7 @@ public interface JdbcDialect extends Serializable {
      *
      * @return The upsert statement if supported, otherwise None.
      */
-    Optional<String> getUpsertStatement(
+    Optional<String> getUpsertStatement(String schemaName,
             String tableName, String[] fieldNames, String[] uniqueKeyFields);
 
     /**
@@ -104,7 +104,7 @@ public interface JdbcDialect extends Serializable {
      *
      * @return The bulk load statement if supported, otherwise None.
      */
-    Optional<String> getBulkLoadStatement(
+    Optional<String> getBulkLoadStatement(String schemaName,
             String tableName, String[] fieldNames, String[] uniqueKeyFields);
 
     /**
@@ -113,7 +113,7 @@ public interface JdbcDialect extends Serializable {
      *
      * <p>By default, the dialect will fallback to a simple {@code SELECT} query.
      */
-    String getRowExistsStatement(String tableName, String[] conditionFields);
+    String getRowExistsStatement(String schemaName,String tableName, String[] conditionFields);
 
     /**
      * Generates a string that will be used as a {@link java.sql.PreparedStatement} to insert a row
@@ -122,7 +122,7 @@ public interface JdbcDialect extends Serializable {
      *
      * @return the dialects {@code INSERT INTO} statement.
      */
-    String getInsertIntoStatement(String tableName, String[] fieldNames);
+    String getInsertIntoStatement(String schemaName,String tableName, String[] fieldNames);
 
     /**
      * Constructs the dialects update statement for a single row with the given condition. The
@@ -131,7 +131,7 @@ public interface JdbcDialect extends Serializable {
      *
      * @return A single row update statement.
      */
-    String getUpdateStatement(String tableName, String[] fieldNames, String[] conditionFields);
+    String getUpdateStatement(String schemaName, String tableName, String[] fieldNames, String[] conditionFields);
 
     /**
      * Constructs the dialects delete statement for a single row with the given condition. The
@@ -140,7 +140,7 @@ public interface JdbcDialect extends Serializable {
      *
      * @return A single row delete statement.
      */
-    String getDeleteStatement(String tableName, String[] conditionFields);
+    String getDeleteStatement(String schemaName, String tableName, String[] conditionFields);
 
     /**
      * Constructs the dialects select statement for fields with given conditions. The returned
@@ -149,7 +149,7 @@ public interface JdbcDialect extends Serializable {
      *
      * @return A select statement.
      */
-    String getSelectFromStatement(
+    String getSelectFromStatement(String schemaName,
             String tableName, String[] selectFields, String[] conditionFields);
 
     /**

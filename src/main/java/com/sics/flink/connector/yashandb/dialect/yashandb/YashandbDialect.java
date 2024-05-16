@@ -68,18 +68,11 @@ public class YashandbDialect extends AbstractDialect {
 
     @Override
     public String quoteIdentifier(String identifier) {
-        if (identifier.contains(".")) {
-            return identifier;
-        } else if (identifier.charAt(0) == '"'
-                && identifier.charAt(identifier.length() - 1) == '"') {
-            return identifier;
-        } else {
-            return "\"" + identifier + "\"";
-        }
+        return "\"" + identifier + "\"";
     }
 
     @Override
-    public Optional<String> getUpsertStatement(
+    public Optional<String> getUpsertStatement(String schemaName,
             String tableName, String[] fieldNames, String[] uniqueKeyFields) {
 
         //        String sourceFields =
@@ -134,7 +127,7 @@ public class YashandbDialect extends AbstractDialect {
         //
         //        return Optional.of(mergeQuery);
         Set<String> uniqueKeySet = new HashSet<>(Arrays.asList(uniqueKeyFields));
-        String insertPart = getInsertIntoStatement(tableName, fieldNames);
+        String insertPart = getInsertIntoStatement(schemaName,tableName, fieldNames);
         String updateSetClause =
                 Arrays.stream(fieldNames)
                         .filter(s -> !uniqueKeySet.contains(s))
@@ -157,7 +150,7 @@ public class YashandbDialect extends AbstractDialect {
     }
 
     @Override
-    public Optional<String> getBulkLoadStatement(
+    public Optional<String> getBulkLoadStatement(String schemaName,
             String tableName, String[] fieldNames, String[] uniqueKeyFields) {
         String columns =
                 Arrays.stream(fieldNames)
@@ -167,6 +160,7 @@ public class YashandbDialect extends AbstractDialect {
                 Arrays.stream(fieldNames).map(f -> ":" + f).collect(Collectors.joining(", "));
         return Optional.of(
                 "INSERT /*+ BULKLOAD DEDUPLICATE */ INTO "
+                        + quoteIdentifier(schemaName)+"."
                         + quoteIdentifier(tableName)
                         + "("
                         + columns

@@ -95,7 +95,7 @@ class TableJdbcUpsertOutputFormat
                 FieldNamedPreparedStatementImpl.parseNamedStatement(
                         dmlOptions
                                 .getDialect()
-                                .getDeleteStatement(
+                                .getDeleteStatement(dmlOptions.getSchemaName(),
                                         dmlOptions.getTableName(), dmlOptions.getFieldNames()),
                         new HashMap<>());
         return createKeyedRowExecutor(pkFields, pkTypes, deleteSql);
@@ -162,7 +162,7 @@ class TableJdbcUpsertOutputFormat
                         : Arrays.stream(pkFields).map(f -> opt.getFieldTypes()[f]).toArray();
 
         return opt.getDialect()
-                .getUpsertStatement(
+                .getUpsertStatement(opt.getSchemaName(),
                         opt.getTableName(), opt.getFieldNames(), opt.getKeyFields().get())
                 .map(
                         sql ->
@@ -175,17 +175,17 @@ class TableJdbcUpsertOutputFormat
                                 new InsertOrUpdateJdbcExecutor<>(
                                         parseNamedStatement(
                                                 opt.getDialect()
-                                                        .getRowExistsStatement(
+                                                        .getRowExistsStatement(opt.getSchemaName(),
                                                                 opt.getTableName(),
                                                                 opt.getKeyFields().get())),
                                         parseNamedStatement(
                                                 opt.getDialect()
-                                                        .getInsertIntoStatement(
+                                                        .getInsertIntoStatement(opt.getSchemaName(),
                                                                 opt.getTableName(),
                                                                 opt.getFieldNames())),
                                         parseNamedStatement(
                                                 opt.getDialect()
-                                                        .getUpdateStatement(
+                                                        .getUpdateStatement(opt.getSchemaName(),
                                                                 opt.getTableName(),
                                                                 opt.getFieldNames(),
                                                                 opt.getKeyFields().get())),

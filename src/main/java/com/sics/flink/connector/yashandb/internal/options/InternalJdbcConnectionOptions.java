@@ -36,12 +36,14 @@ public class InternalJdbcConnectionOptions extends JdbcConnectionOptions {
     private static final long serialVersionUID = 1L;
 
     private final String tableName;
+    private final String schemaName;
     private final JdbcDialect dialect;
     private final @Nullable Integer parallelism;
 
     private InternalJdbcConnectionOptions(
             String dbURL,
             String tableName,
+            String schemaName,
             @Nullable String driverName,
             @Nullable String username,
             @Nullable String password,
@@ -50,12 +52,17 @@ public class InternalJdbcConnectionOptions extends JdbcConnectionOptions {
             int connectionCheckTimeoutSeconds) {
         super(dbURL, driverName, username, password, connectionCheckTimeoutSeconds);
         this.tableName = tableName;
+        this.schemaName = schemaName;
         this.dialect = dialect;
         this.parallelism = parallelism;
     }
 
     public String getTableName() {
         return tableName;
+    }
+
+    public String getSchemaName() {
+        return schemaName;
     }
 
     public JdbcDialect getDialect() {
@@ -76,6 +83,7 @@ public class InternalJdbcConnectionOptions extends JdbcConnectionOptions {
             InternalJdbcConnectionOptions options = (InternalJdbcConnectionOptions) o;
             return Objects.equals(url, options.url)
                     && Objects.equals(tableName, options.tableName)
+                    && Objects.equals(schemaName, options.schemaName)
                     && Objects.equals(driverName, options.driverName)
                     && Objects.equals(username, options.username)
                     && Objects.equals(password, options.password)
@@ -94,6 +102,7 @@ public class InternalJdbcConnectionOptions extends JdbcConnectionOptions {
         return Objects.hash(
                 url,
                 tableName,
+                schemaName,
                 driverName,
                 username,
                 password,
@@ -107,6 +116,7 @@ public class InternalJdbcConnectionOptions extends JdbcConnectionOptions {
         private ClassLoader classLoader;
         private String dbURL;
         private String tableName;
+        private String schemaName;
         private String driverName;
         private String username;
         private String password;
@@ -130,6 +140,12 @@ public class InternalJdbcConnectionOptions extends JdbcConnectionOptions {
         /** required, table name. */
         public Builder setTableName(String tableName) {
             this.tableName = tableName;
+            return this;
+        }
+
+        /** required, schema name. */
+        public Builder setSchemaName(String schemaName) {
+            this.schemaName = schemaName;
             return this;
         }
 
@@ -199,6 +215,7 @@ public class InternalJdbcConnectionOptions extends JdbcConnectionOptions {
             return new InternalJdbcConnectionOptions(
                     dialect.appendDefaultUrlProperties(dbURL),
                     tableName,
+                    schemaName,
                     driverName,
                     username,
                     password,

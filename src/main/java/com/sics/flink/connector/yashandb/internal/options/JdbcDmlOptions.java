@@ -34,6 +34,7 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
     private final String[] fieldNames;
     @Nullable private final String[] keyFields;
     private final String tableName;
+    @Nullable private final String schemaName;
     private final JdbcDialect dialect;
     private final boolean invertBitTypeData;
     private final boolean bulkLoadEnable;
@@ -44,6 +45,7 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
 
     private JdbcDmlOptions(
             String tableName,
+            String schemaName,
             JdbcDialect dialect,
             String[] fieldNames,
             int[] fieldTypes,
@@ -54,6 +56,7 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
         this.tableName = Preconditions.checkNotNull(tableName, "table is empty");
         this.dialect = Preconditions.checkNotNull(dialect, "dialect is empty");
         this.fieldNames = Preconditions.checkNotNull(fieldNames, "field names is empty");
+        this.schemaName = schemaName;
         this.keyFields = keyFields;
         this.invertBitTypeData = invertBitTypeData;
         this.bulkLoadEnable = bulkLoadEnable;
@@ -61,6 +64,10 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
 
     public String getTableName() {
         return tableName;
+    }
+
+    public String getSchemaName() {
+        return schemaName;
     }
 
     public JdbcDialect getDialect() {
@@ -110,6 +117,7 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
     public static class JdbcDmlOptionsBuilder
             extends JdbcUpdateQueryOptionsBuilder<JdbcDmlOptionsBuilder> {
         private String tableName;
+        private String schemaName;
         private String[] fieldNames;
         private String[] keyFields;
         private JdbcDialect dialect;
@@ -146,6 +154,11 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
             return self();
         }
 
+        public JdbcDmlOptionsBuilder withSchemaName(String schemaName) {
+            this.schemaName = schemaName;
+            return self();
+        }
+
         public JdbcDmlOptionsBuilder withDialect(JdbcDialect dialect) {
             this.dialect = dialect;
             return self();
@@ -161,7 +174,7 @@ public class JdbcDmlOptions extends JdbcTypedQueryOptions {
         }
 
         public JdbcDmlOptions build() {
-            return new JdbcDmlOptions(tableName, dialect, fieldNames, fieldTypes, keyFields,
+            return new JdbcDmlOptions(tableName,schemaName, dialect, fieldNames, fieldTypes, keyFields,
                     invertBitTypeData,
                     bulkLoadEnable);
         }

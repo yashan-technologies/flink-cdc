@@ -65,6 +65,7 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_LOWER_BOUND;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_NUM;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_UPPER_BOUND;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCHEMA_NAME;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_BUFFER_FLUSH_INTERVAL;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_BUFFER_FLUSH_MAX_ROWS;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_MAX_RETRIES;
@@ -139,6 +140,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
                         .setClassLoader(classLoader)
                         .setDBUrl(url)
                         .setTableName(readableConfig.get(TABLE_NAME))
+                        .setSchemaName(readableConfig.get(SCHEMA_NAME))
                         .setDialect(JdbcDialectLoader.load(url, classLoader))
                         .setParallelism(readableConfig.getOptional(SINK_PARALLELISM).orElse(null))
                         .setConnectionCheckTimeoutSeconds(
@@ -186,6 +188,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
 
         return JdbcDmlOptions.builder()
                 .withTableName(jdbcOptions.getTableName())
+                .withSchemaName(jdbcOptions.getSchemaName())
                 .withDialect(jdbcOptions.getDialect())
                 .withFieldNames(DataType.getFieldNames(dataType).toArray(new String[0]))
                 .withKeyFields(keyFields.length > 0 ? keyFields : null)
@@ -225,6 +228,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
         Set<ConfigOption<?>> requiredOptions = new HashSet<>();
         requiredOptions.add(URL);
         requiredOptions.add(TABLE_NAME);
+        requiredOptions.add(SCHEMA_NAME);
         return requiredOptions;
     }
 
@@ -266,6 +270,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
         return Stream.of(
                         URL,
                         TABLE_NAME,
+                        SCHEMA_NAME,
                         USERNAME,
                         PASSWORD,
                         DRIVER,

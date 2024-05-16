@@ -134,6 +134,7 @@ public class JdbcDynamicTableSource
         final JdbcDialect dialect = options.getDialect();
         String query =
                 dialect.getSelectFromStatement(
+                        options.getSchemaName(),
                         options.getTableName(),
                         DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
                         new String[0]);

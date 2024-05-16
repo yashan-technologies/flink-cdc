@@ -26,6 +26,7 @@ import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExe
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatementImpl;
+import com.sics.flink.connector.yashandb.utils.JdbcUtils;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.annotation.VisibleForTesting;
 import org.apache.flink.api.common.ExecutionConfig;
@@ -366,6 +367,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
             JdbcDmlOptions dml =
                     JdbcDmlOptions.builder()
                             .withTableName(options.getTableName())
+                            .withSchemaName(options.getSchemaName())
                             .withDialect(options.getDialect())
                             .withFieldNames(fieldNames)
                             .withKeyFields(keyFields)
@@ -381,7 +383,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
                 String sql =
                         FieldNamedPreparedStatementImpl.parseNamedStatement(
                                 options.getDialect()
-                                        .getInsertIntoStatement(
+                                        .getInsertIntoStatement(dml.getSchemaName(),
                                                 dml.getTableName(), dml.getFieldNames()),
                                 new HashMap<>());
                 return new JdbcOutputFormat<>(

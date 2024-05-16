@@ -81,7 +81,7 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.USERN
 @Internal
 public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, DynamicTableSinkFactory {
 
-    public static final String IDENTIFIER = "YashanDB";
+    public static final String IDENTIFIER = "yashandb";
 
     @Override
     public DynamicTableSink createDynamicTableSink(Context context) {

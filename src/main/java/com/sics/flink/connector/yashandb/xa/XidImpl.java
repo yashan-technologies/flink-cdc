@@ -17,16 +17,15 @@
 
 package com.sics.flink.connector.yashandb.xa;
 
-import org.apache.flink.annotation.Internal;
-import org.apache.flink.util.Preconditions;
+import static org.apache.flink.util.StringUtils.byteToHexString;
 
-import javax.annotation.Nonnull;
-import javax.transaction.xa.Xid;
 import java.io.Serializable;
 import java.util.Arrays;
 import java.util.Objects;
-
-import static org.apache.flink.util.StringUtils.byteToHexString;
+import javax.annotation.Nonnull;
+import javax.transaction.xa.Xid;
+import org.apache.flink.annotation.Internal;
+import org.apache.flink.util.Preconditions;
 
 /**
  * A simple {@link Xid} implementation that stores branch and global transaction identifiers as byte
@@ -35,63 +34,63 @@ import static org.apache.flink.util.StringUtils.byteToHexString;
 @Internal
 final class XidImpl implements Xid, Serializable {
 
-    private static final long serialVersionUID = 1L;
+  private static final long serialVersionUID = 1L;
 
-    private final int formatId;
-    @Nonnull private final byte[] globalTransactionId;
-    @Nonnull private final byte[] branchQualifier;
+  private final int formatId;
+  @Nonnull private final byte[] globalTransactionId;
+  @Nonnull private final byte[] branchQualifier;
 
-    XidImpl(int formatId, byte[] globalTransactionId, byte[] branchQualifier) {
-        Preconditions.checkArgument(globalTransactionId.length <= Xid.MAXGTRIDSIZE);
-        Preconditions.checkArgument(branchQualifier.length <= Xid.MAXBQUALSIZE);
-        this.formatId = formatId;
-        this.globalTransactionId = Arrays.copyOf(globalTransactionId, globalTransactionId.length);
-        this.branchQualifier = Arrays.copyOf(branchQualifier, branchQualifier.length);
+  XidImpl(int formatId, byte[] globalTransactionId, byte[] branchQualifier) {
+    Preconditions.checkArgument(globalTransactionId.length <= Xid.MAXGTRIDSIZE);
+    Preconditions.checkArgument(branchQualifier.length <= Xid.MAXBQUALSIZE);
+    this.formatId = formatId;
+    this.globalTransactionId = Arrays.copyOf(globalTransactionId, globalTransactionId.length);
+    this.branchQualifier = Arrays.copyOf(branchQualifier, branchQualifier.length);
+  }
+
+  @Override
+  public int getFormatId() {
+    return formatId;
+  }
+
+  @Override
+  public byte[] getGlobalTransactionId() {
+    return globalTransactionId;
+  }
+
+  @Override
+  public byte[] getBranchQualifier() {
+    return branchQualifier;
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
     }
-
-    @Override
-    public int getFormatId() {
-        return formatId;
+    if (!(o instanceof XidImpl)) {
+      return false;
     }
+    XidImpl xid = (XidImpl) o;
+    return formatId == xid.formatId
+        && Arrays.equals(globalTransactionId, xid.globalTransactionId)
+        && Arrays.equals(branchQualifier, xid.branchQualifier);
+  }
 
-    @Override
-    public byte[] getGlobalTransactionId() {
-        return globalTransactionId;
-    }
+  @Override
+  public int hashCode() {
+    int result = Objects.hash(formatId);
+    result = 31 * result + Arrays.hashCode(globalTransactionId);
+    result = 31 * result + Arrays.hashCode(branchQualifier);
+    return result;
+  }
 
-    @Override
-    public byte[] getBranchQualifier() {
-        return branchQualifier;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof XidImpl)) {
-            return false;
-        }
-        XidImpl xid = (XidImpl) o;
-        return formatId == xid.formatId
-                && Arrays.equals(globalTransactionId, xid.globalTransactionId)
-                && Arrays.equals(branchQualifier, xid.branchQualifier);
-    }
-
-    @Override
-    public int hashCode() {
-        int result = Objects.hash(formatId);
-        result = 31 * result + Arrays.hashCode(globalTransactionId);
-        result = 31 * result + Arrays.hashCode(branchQualifier);
-        return result;
-    }
-
-    @Override
-    public String toString() {
-        return formatId
-                + ":"
-                + byteToHexString(globalTransactionId)
-                + ":"
-                + byteToHexString(branchQualifier);
-    }
+  @Override
+  public String toString() {
+    return formatId
+        + ":"
+        + byteToHexString(globalTransactionId)
+        + ":"
+        + byteToHexString(branchQualifier);
+  }
 }

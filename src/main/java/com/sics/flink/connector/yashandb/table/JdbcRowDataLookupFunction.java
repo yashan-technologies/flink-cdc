@@ -18,23 +18,15 @@
 
 package com.sics.flink.connector.yashandb.table;
 
+import static org.apache.flink.util.Preconditions.checkArgument;
+import static org.apache.flink.util.Preconditions.checkNotNull;
+
 import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
 import com.sics.flink.connector.yashandb.internal.connection.JdbcConnectionProvider;
 import com.sics.flink.connector.yashandb.internal.connection.SimpleJdbcConnectionProvider;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
-import org.apache.flink.annotation.Internal;
-import org.apache.flink.annotation.VisibleForTesting;
-import org.apache.flink.table.data.RowData;
-import org.apache.flink.table.functions.FunctionContext;
-import org.apache.flink.table.functions.LookupFunction;
-import org.apache.flink.table.types.DataType;
-import org.apache.flink.table.types.logical.LogicalType;
-import org.apache.flink.table.types.logical.RowType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.io.Serializable;
 import java.sql.Connection;
@@ -46,186 +38,195 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
-
-import static org.apache.flink.util.Preconditions.checkArgument;
-import static org.apache.flink.util.Preconditions.checkNotNull;
+import org.apache.flink.annotation.Internal;
+import org.apache.flink.annotation.VisibleForTesting;
+import org.apache.flink.table.data.RowData;
+import org.apache.flink.table.functions.FunctionContext;
+import org.apache.flink.table.functions.LookupFunction;
+import org.apache.flink.table.types.DataType;
+import org.apache.flink.table.types.logical.LogicalType;
+import org.apache.flink.table.types.logical.RowType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** A lookup function for {@link JdbcDynamicTableSource}. */
 @Internal
 public class JdbcRowDataLookupFunction extends LookupFunction {
 
-    private static final Logger LOG = LoggerFactory.getLogger(JdbcRowDataLookupFunction.class);
-    private static final long serialVersionUID = 2L;
+  private static final Logger LOG = LoggerFactory.getLogger(JdbcRowDataLookupFunction.class);
+  private static final long serialVersionUID = 2L;
 
-    private final String query;
-    private final String tableName;
-    private final String schemaName;
-    private final JdbcConnectionProvider connectionProvider;
-    private final String[] keyNames;
-    private final int maxRetryTimes;
-    private final JdbcRowConverter jdbcRowConverter;
-    private final JdbcRowConverter lookupKeyRowConverter;
+  private final String query;
+  private final String tableName;
+  private final String schemaName;
+  private final JdbcConnectionProvider connectionProvider;
+  private final String[] keyNames;
+  private final int maxRetryTimes;
+  private final JdbcRowConverter jdbcRowConverter;
+  private final JdbcRowConverter lookupKeyRowConverter;
 
-    private final List<String> resolvedPredicates;
-    private final Serializable[] pushdownParams;
+  private final List<String> resolvedPredicates;
+  private final Serializable[] pushdownParams;
 
-    private transient FieldNamedPreparedStatement statement;
+  private transient FieldNamedPreparedStatement statement;
 
-    public JdbcRowDataLookupFunction(
-            InternalJdbcConnectionOptions options,
-            int maxRetryTimes,
-            String[] fieldNames,
-            DataType[] fieldTypes,
-            String[] keyNames,
-            RowType rowType,
-            List<String> resolvedPredicates,
-            Serializable[] pushdownParams) {
-        checkNotNull(options, "No JdbcOptions supplied.");
-        checkNotNull(fieldNames, "No fieldNames supplied.");
-        checkNotNull(fieldTypes, "No fieldTypes supplied.");
-        checkNotNull(keyNames, "No keyNames supplied.");
-        checkNotNull(resolvedPredicates, "No resolvedPredicates supplied.");
-        checkNotNull(pushdownParams, "No pushdownParams supplied.");
-        this.connectionProvider = new SimpleJdbcConnectionProvider(options);
-        this.keyNames = keyNames;
-        List<String> nameList = Arrays.asList(fieldNames);
-        DataType[] keyTypes =
-                Arrays.stream(keyNames)
-                        .map(
-                                s -> {
-                                    checkArgument(
-                                            nameList.contains(s),
-                                            "keyName %s can't find in fieldNames %s.",
-                                            s,
-                                            nameList);
-                                    return fieldTypes[nameList.indexOf(s)];
-                                })
-                        .toArray(DataType[]::new);
-        this.maxRetryTimes = maxRetryTimes;
-        this.query =
-                options.getDialect()
-                        .getSelectFromStatement(options.getSchemaName(), options.getTableName(), fieldNames, keyNames);
-        this.schemaName = options.getSchemaName();
-        this.tableName = options.getTableName();
-        JdbcDialect jdbcDialect = options.getDialect();
-        this.jdbcRowConverter = jdbcDialect.getRowConverter(rowType);
-        this.lookupKeyRowConverter =
-                jdbcDialect.getRowConverter(
-                        RowType.of(
-                                Arrays.stream(keyTypes)
-                                        .map(DataType::getLogicalType)
-                                        .toArray(LogicalType[]::new)));
-        this.resolvedPredicates = resolvedPredicates;
-        this.pushdownParams = pushdownParams;
+  public JdbcRowDataLookupFunction(
+      InternalJdbcConnectionOptions options,
+      int maxRetryTimes,
+      String[] fieldNames,
+      DataType[] fieldTypes,
+      String[] keyNames,
+      RowType rowType,
+      List<String> resolvedPredicates,
+      Serializable[] pushdownParams) {
+    checkNotNull(options, "No JdbcOptions supplied.");
+    checkNotNull(fieldNames, "No fieldNames supplied.");
+    checkNotNull(fieldTypes, "No fieldTypes supplied.");
+    checkNotNull(keyNames, "No keyNames supplied.");
+    checkNotNull(resolvedPredicates, "No resolvedPredicates supplied.");
+    checkNotNull(pushdownParams, "No pushdownParams supplied.");
+    this.connectionProvider = new SimpleJdbcConnectionProvider(options);
+    this.keyNames = keyNames;
+    List<String> nameList = Arrays.asList(fieldNames);
+    DataType[] keyTypes =
+        Arrays.stream(keyNames)
+            .map(
+                s -> {
+                  checkArgument(
+                      nameList.contains(s), "keyName %s can't find in fieldNames %s.", s, nameList);
+                  return fieldTypes[nameList.indexOf(s)];
+                })
+            .toArray(DataType[]::new);
+    this.maxRetryTimes = maxRetryTimes;
+    this.query =
+        options
+            .getDialect()
+            .getSelectFromStatement(
+                options.getSchemaName(), options.getTableName(), fieldNames, keyNames);
+    this.schemaName = options.getSchemaName();
+    this.tableName = options.getTableName();
+    JdbcDialect jdbcDialect = options.getDialect();
+    this.jdbcRowConverter = jdbcDialect.getRowConverter(rowType);
+    this.lookupKeyRowConverter =
+        jdbcDialect.getRowConverter(
+            RowType.of(
+                Arrays.stream(keyTypes).map(DataType::getLogicalType).toArray(LogicalType[]::new)));
+    this.resolvedPredicates = resolvedPredicates;
+    this.pushdownParams = pushdownParams;
+  }
+
+  @Override
+  public void open(FunctionContext context) throws Exception {
+    try {
+      establishConnectionAndStatement();
+    } catch (SQLException sqe) {
+      throw new IllegalArgumentException("open() failed.", sqe);
+    } catch (ClassNotFoundException cnfe) {
+      throw new IllegalArgumentException("JDBC driver class not found.", cnfe);
+    }
+  }
+
+  private FieldNamedPreparedStatement setPredicateParams(FieldNamedPreparedStatement statement)
+      throws SQLException {
+    for (int i = 0; i < pushdownParams.length; ++i) {
+      statement.setObject(i + keyNames.length, pushdownParams[i]);
     }
 
-    @Override
-    public void open(FunctionContext context) throws Exception {
+    return statement;
+  }
+
+  /**
+   * This is a lookup method which is called by Flink framework in runtime.
+   *
+   * @param keyRow lookup keys
+   */
+  @Override
+  public Collection<RowData> lookup(RowData keyRow) {
+    for (int retry = 0; retry <= maxRetryTimes; retry++) {
+      try {
+        statement.clearParameters();
+        statement = lookupKeyRowConverter.toExternal(keyRow, statement);
+        statement = setPredicateParams(statement);
+        try (ResultSet resultSet = statement.executeQuery()) {
+          ArrayList<RowData> rows = new ArrayList<>();
+          while (resultSet.next()) {
+            RowData row = jdbcRowConverter.toInternal(resultSet);
+            rows.add(row);
+          }
+          rows.trimToSize();
+          return rows;
+        }
+      } catch (SQLException e) {
+        LOG.error(String.format("JDBC executeBatch error, retry times = %d", retry), e);
+        if (retry >= maxRetryTimes) {
+          throw new RuntimeException("Execution of JDBC statement failed.", e);
+        }
+
         try {
+          if (!connectionProvider.isConnectionValid()) {
+            statement.close();
+            connectionProvider.closeConnection();
             establishConnectionAndStatement();
-        } catch (SQLException sqe) {
-            throw new IllegalArgumentException("open() failed.", sqe);
-        } catch (ClassNotFoundException cnfe) {
-            throw new IllegalArgumentException("JDBC driver class not found.", cnfe);
-        }
-    }
-
-    private FieldNamedPreparedStatement setPredicateParams(FieldNamedPreparedStatement statement)
-            throws SQLException {
-        for (int i = 0; i < pushdownParams.length; ++i) {
-            statement.setObject(i + keyNames.length, pushdownParams[i]);
+          }
+        } catch (SQLException | ClassNotFoundException exception) {
+          LOG.error("JDBC connection is not valid, and reestablish connection failed", exception);
+          throw new RuntimeException("Reestablish JDBC connection failed", exception);
         }
 
-        return statement;
-    }
-
-    /**
-     * This is a lookup method which is called by Flink framework in runtime.
-     *
-     * @param keyRow lookup keys
-     */
-    @Override
-    public Collection<RowData> lookup(RowData keyRow) {
-        for (int retry = 0; retry <= maxRetryTimes; retry++) {
-            try {
-                statement.clearParameters();
-                statement = lookupKeyRowConverter.toExternal(keyRow, statement);
-                statement = setPredicateParams(statement);
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    ArrayList<RowData> rows = new ArrayList<>();
-                    while (resultSet.next()) {
-                        RowData row = jdbcRowConverter.toInternal(resultSet);
-                        rows.add(row);
-                    }
-                    rows.trimToSize();
-                    return rows;
-                }
-            } catch (SQLException e) {
-                LOG.error(String.format("JDBC executeBatch error, retry times = %d", retry), e);
-                if (retry >= maxRetryTimes) {
-                    throw new RuntimeException("Execution of JDBC statement failed.", e);
-                }
-
-                try {
-                    if (!connectionProvider.isConnectionValid()) {
-                        statement.close();
-                        connectionProvider.closeConnection();
-                        establishConnectionAndStatement();
-                    }
-                } catch (SQLException | ClassNotFoundException exception) {
-                    LOG.error(
-                            "JDBC connection is not valid, and reestablish connection failed",
-                            exception);
-                    throw new RuntimeException("Reestablish JDBC connection failed", exception);
-                }
-
-                try {
-                    Thread.sleep(1000L * retry);
-                } catch (InterruptedException e1) {
-                    throw new RuntimeException(e1);
-                }
-            }
+        try {
+          Thread.sleep(1000L * retry);
+        } catch (InterruptedException e1) {
+          throw new RuntimeException(e1);
         }
-        return Collections.emptyList();
+      }
+    }
+    return Collections.emptyList();
+  }
+
+  private void establishConnectionAndStatement() throws SQLException, ClassNotFoundException {
+    Connection dbConn = connectionProvider.getOrEstablishConnection();
+    String additionalPredicates = "";
+    if (!resolvedPredicates.isEmpty()) {
+      String joinedConditions =
+          resolvedPredicates.stream()
+              .map(pred -> String.format("(%s)", pred))
+              .collect(Collectors.joining(" AND "));
+      if (keyNames.length == 0) {
+        additionalPredicates = " WHERE " + joinedConditions;
+      } else {
+        additionalPredicates = " AND " + joinedConditions;
+      }
+    }
+    // isInvertBitTypeData is false , because sql is query sql, not insert or update.
+    statement =
+        FieldNamedPreparedStatement.prepareStatement(
+            dbConn,
+            query,
+            keyNames,
+            additionalPredicates,
+            pushdownParams.length,
+            schemaName,
+            tableName,
+            false);
+  }
+
+  @Override
+  public void close() throws IOException {
+    if (statement != null) {
+      try {
+        statement.close();
+      } catch (SQLException e) {
+        LOG.info("JDBC statement could not be closed: " + e.getMessage());
+      } finally {
+        statement = null;
+      }
     }
 
-    private void establishConnectionAndStatement() throws SQLException, ClassNotFoundException {
-        Connection dbConn = connectionProvider.getOrEstablishConnection();
-        String additionalPredicates = "";
-        if (!resolvedPredicates.isEmpty()) {
-            String joinedConditions =
-                    resolvedPredicates.stream()
-                            .map(pred -> String.format("(%s)", pred))
-                            .collect(Collectors.joining(" AND "));
-            if (keyNames.length == 0) {
-                additionalPredicates = " WHERE " + joinedConditions;
-            } else {
-                additionalPredicates = " AND " + joinedConditions;
-            }
-        }
-        // isInvertBitTypeData is false , because sql is query sql, not insert or update.
-        statement =
-                FieldNamedPreparedStatement.prepareStatement(
-                        dbConn, query, keyNames, additionalPredicates, pushdownParams.length, schemaName, tableName, false);
-    }
+    connectionProvider.closeConnection();
+  }
 
-    @Override
-    public void close() throws IOException {
-        if (statement != null) {
-            try {
-                statement.close();
-            } catch (SQLException e) {
-                LOG.info("JDBC statement could not be closed: " + e.getMessage());
-            } finally {
-                statement = null;
-            }
-        }
-
-        connectionProvider.closeConnection();
-    }
-
-    @VisibleForTesting
-    public Connection getDbConnection() {
-        return connectionProvider.getConnection();
-    }
+  @VisibleForTesting
+  public Connection getDbConnection() {
+    return connectionProvider.getConnection();
+  }
 }

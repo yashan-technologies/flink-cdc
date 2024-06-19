@@ -18,10 +18,9 @@
 
 package com.sics.flink.connector.yashandb.split;
 
+import java.io.Serializable;
 import org.apache.flink.annotation.Experimental;
 import org.apache.flink.util.Preconditions;
-
-import java.io.Serializable;
 
 /**
  * This query parameters generator is an helper class to parameterize from/to queries on a numeric
@@ -41,78 +40,78 @@ import java.io.Serializable;
 @Experimental
 public class JdbcNumericBetweenParametersProvider implements JdbcParameterValuesProvider {
 
-    private final long minVal;
-    private final long maxVal;
+  private final long minVal;
+  private final long maxVal;
 
-    private long batchSize;
-    private int batchNum;
+  private long batchSize;
+  private int batchNum;
 
-    /**
-     * NumericBetweenParametersProviderJdbc constructor.
-     *
-     * @param minVal the lower bound of the produced "from" values
-     * @param maxVal the upper bound of the produced "to" values
-     */
-    public JdbcNumericBetweenParametersProvider(long minVal, long maxVal) {
-        Preconditions.checkArgument(minVal <= maxVal, "minVal must not be larger than maxVal");
-        this.minVal = minVal;
-        this.maxVal = maxVal;
+  /**
+   * NumericBetweenParametersProviderJdbc constructor.
+   *
+   * @param minVal the lower bound of the produced "from" values
+   * @param maxVal the upper bound of the produced "to" values
+   */
+  public JdbcNumericBetweenParametersProvider(long minVal, long maxVal) {
+    Preconditions.checkArgument(minVal <= maxVal, "minVal must not be larger than maxVal");
+    this.minVal = minVal;
+    this.maxVal = maxVal;
+  }
+
+  /**
+   * NumericBetweenParametersProviderJdbc constructor.
+   *
+   * @param fetchSize the max distance between the produced from/to pairs
+   * @param minVal the lower bound of the produced "from" values
+   * @param maxVal the upper bound of the produced "to" values
+   */
+  public JdbcNumericBetweenParametersProvider(long fetchSize, long minVal, long maxVal) {
+    Preconditions.checkArgument(minVal <= maxVal, "minVal must not be larger than maxVal");
+    this.minVal = minVal;
+    this.maxVal = maxVal;
+    ofBatchSize(fetchSize);
+  }
+
+  public JdbcNumericBetweenParametersProvider ofBatchSize(long batchSize) {
+    Preconditions.checkArgument(batchSize > 0, "Batch size must be positive");
+
+    long maxElemCount = (maxVal - minVal) + 1;
+    if (batchSize > maxElemCount) {
+      batchSize = maxElemCount;
     }
+    this.batchSize = batchSize;
+    this.batchNum = new Double(Math.ceil((double) maxElemCount / batchSize)).intValue();
+    return this;
+  }
 
-    /**
-     * NumericBetweenParametersProviderJdbc constructor.
-     *
-     * @param fetchSize the max distance between the produced from/to pairs
-     * @param minVal the lower bound of the produced "from" values
-     * @param maxVal the upper bound of the produced "to" values
-     */
-    public JdbcNumericBetweenParametersProvider(long fetchSize, long minVal, long maxVal) {
-        Preconditions.checkArgument(minVal <= maxVal, "minVal must not be larger than maxVal");
-        this.minVal = minVal;
-        this.maxVal = maxVal;
-        ofBatchSize(fetchSize);
+  public JdbcNumericBetweenParametersProvider ofBatchNum(int batchNum) {
+    Preconditions.checkArgument(batchNum > 0, "Batch number must be positive");
+
+    long maxElemCount = (maxVal - minVal) + 1;
+    if (batchNum > maxElemCount) {
+      batchNum = (int) maxElemCount;
     }
+    this.batchNum = batchNum;
+    this.batchSize = new Double(Math.ceil((double) maxElemCount / batchNum)).longValue();
+    return this;
+  }
 
-    public JdbcNumericBetweenParametersProvider ofBatchSize(long batchSize) {
-        Preconditions.checkArgument(batchSize > 0, "Batch size must be positive");
+  @Override
+  public Serializable[][] getParameterValues() {
+    Preconditions.checkState(
+        batchSize > 0,
+        "Batch size and batch number must be positive. Have you called `ofBatchSize` or `ofBatchNum`?");
 
-        long maxElemCount = (maxVal - minVal) + 1;
-        if (batchSize > maxElemCount) {
-            batchSize = maxElemCount;
-        }
-        this.batchSize = batchSize;
-        this.batchNum = new Double(Math.ceil((double) maxElemCount / batchSize)).intValue();
-        return this;
+    long maxElemCount = (maxVal - minVal) + 1;
+    long bigBatchNum = maxElemCount - (batchSize - 1) * batchNum;
+
+    Serializable[][] parameters = new Serializable[batchNum][2];
+    long start = minVal;
+    for (int i = 0; i < batchNum; i++) {
+      long end = start + batchSize - 1 - (i >= bigBatchNum ? 1 : 0);
+      parameters[i] = new Long[] {start, end};
+      start = end + 1;
     }
-
-    public JdbcNumericBetweenParametersProvider ofBatchNum(int batchNum) {
-        Preconditions.checkArgument(batchNum > 0, "Batch number must be positive");
-
-        long maxElemCount = (maxVal - minVal) + 1;
-        if (batchNum > maxElemCount) {
-            batchNum = (int) maxElemCount;
-        }
-        this.batchNum = batchNum;
-        this.batchSize = new Double(Math.ceil((double) maxElemCount / batchNum)).longValue();
-        return this;
-    }
-
-    @Override
-    public Serializable[][] getParameterValues() {
-        Preconditions.checkState(
-                batchSize > 0,
-                "Batch size and batch number must be positive. Have you called `ofBatchSize` or `ofBatchNum`?");
-
-        long maxElemCount = (maxVal - minVal) + 1;
-        long bigBatchNum = maxElemCount - (batchSize - 1) * batchNum;
-
-        Serializable[][] parameters = new Serializable[batchNum][2];
-        long start = minVal;
-        for (int i = 0; i < batchNum; i++) {
-            long end = start + batchSize - 1 - (i >= bigBatchNum ? 1 : 0);
-            parameters[i] = new Long[] {start, end};
-            start = end + 1;
-        }
-        return parameters;
-    }
+    return parameters;
+  }
 }

@@ -20,15 +20,14 @@ package com.sics.flink.connector.yashandb.internal.executor;
 
 import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
 import com.yashandb.jdbc.YasStatement;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A {@link JdbcBatchStatementExecutor} that executes supplied statement for given the records
@@ -36,68 +35,68 @@ import java.util.function.Function;
  */
 class SimpleBatchStatementExecutor<T, V> implements JdbcBatchStatementExecutor<T> {
 
-    private static final Logger LOG = LoggerFactory.getLogger(SimpleBatchStatementExecutor.class);
+  private static final Logger LOG = LoggerFactory.getLogger(SimpleBatchStatementExecutor.class);
 
-    private final String sql;
-    private final JdbcStatementBuilder<V> parameterSetter;
-    private final Function<T, V> valueTransformer;
-    private final List<V> batch;
+  private final String sql;
+  private final JdbcStatementBuilder<V> parameterSetter;
+  private final Function<T, V> valueTransformer;
+  private final List<V> batch;
 
-    private transient PreparedStatement st;
+  private transient PreparedStatement st;
 
-    SimpleBatchStatementExecutor(
-            String sql, JdbcStatementBuilder<V> statementBuilder, Function<T, V> valueTransformer) {
-        this.sql = sql;
-        this.parameterSetter = statementBuilder;
-        this.valueTransformer = valueTransformer;
-        this.batch = new ArrayList<>();
+  SimpleBatchStatementExecutor(
+      String sql, JdbcStatementBuilder<V> statementBuilder, Function<T, V> valueTransformer) {
+    this.sql = sql;
+    this.parameterSetter = statementBuilder;
+    this.valueTransformer = valueTransformer;
+    this.batch = new ArrayList<>();
+  }
+
+  @Override
+  public void prepareStatements(Connection connection) throws SQLException {
+    this.st = connection.prepareStatement(sql);
+  }
+
+  @Override
+  public void addToBatch(T record) {
+    batch.add(valueTransformer.apply(record));
+  }
+
+  @Override
+  public void executeBatch() throws SQLException {
+    int size = batch.size();
+    if (!batch.isEmpty()) {
+      for (V r : batch) {
+        parameterSetter.accept(st, r);
+        st.addBatch();
+      }
+      st.executeBatch();
+      dealWithFailedRecord(size);
+      batch.clear();
     }
+  }
 
-    @Override
-    public void prepareStatements(Connection connection) throws SQLException {
-        this.st = connection.prepareStatement(sql);
+  private void dealWithFailedRecord(int bufferSize) {
+    String msg;
+    for (int i = 0; i < bufferSize; i++) {
+      if ((msg = ((YasStatement) st).getBatchError(i)) != null) {
+        LOG.info("batch error: {},record:{}", msg, batch.get(i));
+        RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
+        throw runtimeException;
+      }
     }
+  }
 
-    @Override
-    public void addToBatch(T record) {
-        batch.add(valueTransformer.apply(record));
+  @Override
+  public void closeStatements() throws SQLException {
+    if (st != null) {
+      st.close();
+      st = null;
     }
+  }
 
-    @Override
-    public void executeBatch() throws SQLException {
-        int size = batch.size();
-        if (!batch.isEmpty()) {
-            for (V r : batch) {
-                parameterSetter.accept(st, r);
-                st.addBatch();
-            }
-            st.executeBatch();
-            dealWithFailedRecord(size);
-            batch.clear();
-        }
-    }
-
-    private void dealWithFailedRecord(int bufferSize) {
-        String msg;
-        for (int i = 0; i < bufferSize; i++) {
-            if ((msg = ((YasStatement) st).getBatchError(i)) != null) {
-                LOG.info("batch error: {},record:{}",msg, batch.get(i));
-                RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
-                throw runtimeException;
-            }
-        }
-    }
-
-    @Override
-    public void closeStatements() throws SQLException {
-        if (st != null) {
-            st.close();
-            st = null;
-        }
-    }
-
-    @Override
-    public long getBufferSize() {
-        return batch.size();
-    }
+  @Override
+  public long getBufferSize() {
+    return batch.size();
+  }
 }

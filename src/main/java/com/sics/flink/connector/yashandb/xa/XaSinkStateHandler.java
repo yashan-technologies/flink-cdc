@@ -17,15 +17,14 @@
 
 package com.sics.flink.connector.yashandb.xa;
 
+import java.io.Serializable;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.runtime.state.FunctionInitializationContext;
-
-import java.io.Serializable;
 
 @Internal
 interface XaSinkStateHandler extends Serializable {
 
-    JdbcXaSinkFunctionState load(FunctionInitializationContext context) throws Exception;
+  JdbcXaSinkFunctionState load(FunctionInitializationContext context) throws Exception;
 
-    void store(JdbcXaSinkFunctionState state) throws Exception;
+  void store(JdbcXaSinkFunctionState state) throws Exception;
 }

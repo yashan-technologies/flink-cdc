@@ -17,12 +17,11 @@
 
 package com.sics.flink.connector.yashandb.xa;
 
-import org.apache.flink.annotation.Internal;
-import org.apache.flink.util.Preconditions;
-
+import java.util.Objects;
 import javax.annotation.concurrent.ThreadSafe;
 import javax.transaction.xa.Xid;
-import java.util.Objects;
+import org.apache.flink.annotation.Internal;
+import org.apache.flink.util.Preconditions;
 
 /**
  * A pair of checkpoint id and {@link Xid} representing a checkpoint and an associated pending
@@ -31,60 +30,60 @@ import java.util.Objects;
 @ThreadSafe
 @Internal
 public final class CheckpointAndXid {
-    final long checkpointId;
-    final Xid xid;
-    final int attempts;
-    final boolean restored;
+  final long checkpointId;
+  final Xid xid;
+  final int attempts;
+  final boolean restored;
 
-    public Xid getXid() {
-        return xid;
-    }
+  public Xid getXid() {
+    return xid;
+  }
 
-    private CheckpointAndXid(long checkpointId, Xid xid, int attempts, boolean restored) {
-        this.checkpointId = checkpointId;
-        this.xid = Preconditions.checkNotNull(xid);
-        this.attempts = attempts;
-        this.restored = restored;
-    }
+  private CheckpointAndXid(long checkpointId, Xid xid, int attempts, boolean restored) {
+    this.checkpointId = checkpointId;
+    this.xid = Preconditions.checkNotNull(xid);
+    this.attempts = attempts;
+    this.restored = restored;
+  }
 
-    @Override
-    public String toString() {
-        return String.format("checkpointId=%d, xid=%s, restored=%s", checkpointId, xid, restored);
-    }
+  @Override
+  public String toString() {
+    return String.format("checkpointId=%d, xid=%s, restored=%s", checkpointId, xid, restored);
+  }
 
-    CheckpointAndXid asRestored() {
-        return restored ? this : new CheckpointAndXid(checkpointId, xid, attempts, true);
-    }
+  CheckpointAndXid asRestored() {
+    return restored ? this : new CheckpointAndXid(checkpointId, xid, attempts, true);
+  }
 
-    static CheckpointAndXid createRestored(long checkpointId, int attempts, Xid xid) {
-        return new CheckpointAndXid(checkpointId, xid, attempts, true);
-    }
+  static CheckpointAndXid createRestored(long checkpointId, int attempts, Xid xid) {
+    return new CheckpointAndXid(checkpointId, xid, attempts, true);
+  }
 
-    static CheckpointAndXid createNew(long checkpointId, Xid xid) {
-        return new CheckpointAndXid(checkpointId, xid, 0, false);
-    }
+  static CheckpointAndXid createNew(long checkpointId, Xid xid) {
+    return new CheckpointAndXid(checkpointId, xid, 0, false);
+  }
 
-    CheckpointAndXid withAttemptsIncremented() {
-        return new CheckpointAndXid(checkpointId, xid, attempts + 1, restored);
-    }
+  CheckpointAndXid withAttemptsIncremented() {
+    return new CheckpointAndXid(checkpointId, xid, attempts + 1, restored);
+  }
 
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof CheckpointAndXid)) {
-            return false;
-        }
-        CheckpointAndXid that = (CheckpointAndXid) o;
-        return checkpointId == that.checkpointId
-                && attempts == that.attempts
-                && restored == that.restored
-                && Objects.equals(xid, that.xid);
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
     }
+    if (!(o instanceof CheckpointAndXid)) {
+      return false;
+    }
+    CheckpointAndXid that = (CheckpointAndXid) o;
+    return checkpointId == that.checkpointId
+        && attempts == that.attempts
+        && restored == that.restored
+        && Objects.equals(xid, that.xid);
+  }
 
-    @Override
-    public int hashCode() {
-        return Objects.hash(checkpointId, xid, attempts, restored);
-    }
+  @Override
+  public int hashCode() {
+    return Objects.hash(checkpointId, xid, attempts, restored);
+  }
 }

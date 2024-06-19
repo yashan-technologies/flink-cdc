@@ -22,6 +22,14 @@ import com.sics.flink.connector.yashandb.JdbcExecutionOptions;
 import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
 import com.sics.flink.connector.yashandb.internal.JdbcOutputFormat;
 import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExecutor;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import javax.transaction.xa.Xid;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.api.common.ExecutionConfig;
 import org.apache.flink.api.common.functions.AbstractRichFunction;
@@ -34,22 +42,10 @@ import org.apache.flink.runtime.state.FunctionInitializationContext;
 import org.apache.flink.runtime.state.FunctionSnapshotContext;
 import org.apache.flink.streaming.api.checkpoint.CheckpointedFunction;
 import org.apache.flink.streaming.api.functions.sink.SinkFunction;
-import org.apache.flink.table.connector.sink.SinkFunctionProvider;
-import org.apache.flink.table.data.RowData;
 import org.apache.flink.util.ExceptionUtils;
 import org.apache.flink.util.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import javax.annotation.Nullable;
-import javax.transaction.xa.Xid;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
 
 /**
  * JDBC sink function that uses XA transactions to provide exactly once guarantees. That is, if a
@@ -126,266 +122,252 @@ import java.util.function.Function;
  */
 @Internal
 public class JdbcXaSinkFunction<T> extends AbstractRichFunction
-        implements CheckpointedFunction,
-                CheckpointListener,
-                SinkFunction<T>,
-                AutoCloseable,
-                InputTypeConfigurable {
+    implements CheckpointedFunction,
+        CheckpointListener,
+        SinkFunction<T>,
+        AutoCloseable,
+        InputTypeConfigurable {
 
-    private static final Logger LOG = LoggerFactory.getLogger(JdbcXaSinkFunction.class);
+  private static final Logger LOG = LoggerFactory.getLogger(JdbcXaSinkFunction.class);
 
-    private final XaFacade xaFacade;
-    private final XaGroupOps xaGroupOps;
-    private final XidGenerator xidGenerator;
-    private final JdbcOutputFormat<T, T, JdbcBatchStatementExecutor<T>> outputFormat;
-    private final XaSinkStateHandler stateHandler;
-    private final JdbcExactlyOnceOptions options;
+  private final XaFacade xaFacade;
+  private final XaGroupOps xaGroupOps;
+  private final XidGenerator xidGenerator;
+  private final JdbcOutputFormat<T, T, JdbcBatchStatementExecutor<T>> outputFormat;
+  private final XaSinkStateHandler stateHandler;
+  private final JdbcExactlyOnceOptions options;
 
-    // checkpoints and the corresponding transactions waiting for completion notification from JM
-    private transient List<CheckpointAndXid> preparedXids = new ArrayList<>();
-    // hanging XIDs - used for cleanup
-    // it's a list to support retries and scaling down
-    // possible transaction states: active, idle, prepared
-    // last element is the current xid
-    private transient Deque<Xid> hangingXids = new LinkedList<>();
-    private transient Xid currentXid;
+  // checkpoints and the corresponding transactions waiting for completion notification from JM
+  private transient List<CheckpointAndXid> preparedXids = new ArrayList<>();
+  // hanging XIDs - used for cleanup
+  // it's a list to support retries and scaling down
+  // possible transaction states: active, idle, prepared
+  // last element is the current xid
+  private transient Deque<Xid> hangingXids = new LinkedList<>();
+  private transient Xid currentXid;
 
+  /**
+   * Creates a {@link JdbcXaSinkFunction}.
+   *
+   * <p>All parameters must be {@link java.io.Serializable serializable}.
+   *
+   * <p>Note: {@link JdbcExecutionOptions} maxRetries setting must be strictly set to 0 for this
+   * sink to work properly and not to produce duplicates. See issue FLINK-22311 for details.
+   *
+   * @param xaFacade {@link XaFacade} to manage XA transactions
+   */
+  public JdbcXaSinkFunction(
+      String sql,
+      JdbcStatementBuilder<T> statementBuilder,
+      XaFacade xaFacade,
+      JdbcExecutionOptions executionOptions,
+      JdbcExactlyOnceOptions options) {
+    this(
+        new JdbcOutputFormat<>(
+            xaFacade,
+            executionOptions,
+            context ->
+                JdbcBatchStatementExecutor.simple(sql, statementBuilder, Function.identity()),
+            JdbcOutputFormat.RecordExtractor.identity()),
+        xaFacade,
+        XidGenerator.semanticXidGenerator(),
+        new XaSinkStateHandlerImpl(),
+        options,
+        new XaGroupOpsImpl(xaFacade));
+  }
+
+  /**
+   * Creates a {@link JdbcXaSinkFunction}.
+   *
+   * <p>All parameters must be {@link java.io.Serializable serializable}.
+   *
+   * @param outputFormat {@link JdbcOutputFormat} to write records with
+   * @param xaFacade {@link XaFacade} to manage XA transactions
+   * @param xidGenerator {@link XidGenerator} to generate new transaction ids
+   */
+  public JdbcXaSinkFunction(
+      JdbcOutputFormat<T, T, JdbcBatchStatementExecutor<T>> outputFormat,
+      XaFacade xaFacade,
+      XidGenerator xidGenerator,
+      XaSinkStateHandler stateHandler,
+      JdbcExactlyOnceOptions options,
+      XaGroupOps xaGroupOps) {
+
+    Preconditions.checkArgument(
+        outputFormat.getExecutionOptions().getMaxRetries() == 0,
+        "JDBC XA sink requires maxRetries equal to 0, otherwise it could "
+            + "cause duplicates. See issue FLINK-22311 for details.");
+
+    this.xaFacade = Preconditions.checkNotNull(xaFacade);
+    this.xidGenerator = Preconditions.checkNotNull(xidGenerator);
+    this.outputFormat = Preconditions.checkNotNull(outputFormat);
+    this.stateHandler = Preconditions.checkNotNull(stateHandler);
+    this.options = Preconditions.checkNotNull(options);
+    this.xaGroupOps = xaGroupOps;
+  }
+
+  @Override
+  public void initializeState(FunctionInitializationContext context) throws Exception {
+    JdbcXaSinkFunctionState state = stateHandler.load(context);
+    hangingXids = new LinkedList<>(state.getHanging());
+    preparedXids = new ArrayList<>(state.getPrepared());
+    LOG.info(
+        "initialized state: prepared xids: {}, hanging xids: {}",
+        preparedXids.size(),
+        hangingXids.size());
+  }
+
+  @Override
+  public void open(Configuration configuration) throws Exception {
+    super.open(configuration);
+    /** 启动事务id生成器。 */
+    xidGenerator.open();
     /**
-     * Creates a {@link JdbcXaSinkFunction}.
-     *
-     * <p>All parameters must be {@link java.io.Serializable serializable}.
-     *
-     * <p>Note: {@link JdbcExecutionOptions} maxRetries setting must be strictly set to 0 for this
-     * sink to work properly and not to produce duplicates. See issue FLINK-22311 for details.
-     *
-     * @param xaFacade {@link XaFacade} to manage XA transactions
+     * 1、获取XADataSource 2、获取xaConnection 3、获取xaResource 4、从xaConnection获取connection
+     * 5、setReadOnly(false)和setAutoCommit(false)
      */
-    public JdbcXaSinkFunction(
-            String sql,
-            JdbcStatementBuilder<T> statementBuilder,
-            XaFacade xaFacade,
-            JdbcExecutionOptions executionOptions,
-            JdbcExactlyOnceOptions options) {
-        this(
-                new JdbcOutputFormat<>(
-                        xaFacade,
-                        executionOptions,
-                        context ->
-                                JdbcBatchStatementExecutor.simple(
-                                        sql, statementBuilder, Function.identity()),
-                        JdbcOutputFormat.RecordExtractor.identity()),
-                xaFacade,
-                XidGenerator.semanticXidGenerator(),
-                new XaSinkStateHandlerImpl(),
-                options,
-                new XaGroupOpsImpl(xaFacade));
+    xaFacade.open();
+    // 获取重试的事务
+    hangingXids = new LinkedList<>(xaGroupOps.failOrRollback(hangingXids).getForRetry());
+    // 事务提交
+    commitUpToCheckpoint(Optional.empty());
+    if (options.isDiscoverAndRollbackOnRecovery()) {
+      // Pending transactions which are not included into the checkpoint might hold locks and
+      // should be rolled back. However, rolling back ALL transactions can cause data loss. So
+      // each subtask first commits transactions from its state and then rolls back discovered
+      // transactions if they belong to it.
+      xaGroupOps.recoverAndRollback(getRuntimeContext(), xidGenerator);
     }
+    // 启动初始的事务
+    beginTx(0L);
+    outputFormat.setRuntimeContext(getRuntimeContext());
+    // open format only after starting the transaction so it gets a ready to  use connection
+    outputFormat.open(
+        getRuntimeContext().getIndexOfThisSubtask(),
+        getRuntimeContext().getNumberOfParallelSubtasks());
+  }
 
-    /**
-     * Creates a {@link JdbcXaSinkFunction}.
-     *
-     * <p>All parameters must be {@link java.io.Serializable serializable}.
-     *
-     * @param outputFormat {@link JdbcOutputFormat} to write records with
-     * @param xaFacade {@link XaFacade} to manage XA transactions
-     * @param xidGenerator {@link XidGenerator} to generate new transaction ids
-     */
-    public JdbcXaSinkFunction(
-            JdbcOutputFormat<T, T, JdbcBatchStatementExecutor<T>> outputFormat,
-            XaFacade xaFacade,
-            XidGenerator xidGenerator,
-            XaSinkStateHandler stateHandler,
-            JdbcExactlyOnceOptions options,
-            XaGroupOps xaGroupOps) {
+  @Override
+  public void snapshotState(FunctionSnapshotContext context) throws Exception {
+    LOG.debug("snapshot state, checkpointId={}", context.getCheckpointId());
+    // flush and 预提交
+    prepareCurrentTx(context.getCheckpointId());
+    // 开启新的事务
+    beginTx(context.getCheckpointId() + 1);
+    // 存储预提交的事务和重试事务
+    stateHandler.store(JdbcXaSinkFunctionState.of(preparedXids, hangingXids));
+  }
 
-        Preconditions.checkArgument(
-                outputFormat.getExecutionOptions().getMaxRetries() == 0,
-                "JDBC XA sink requires maxRetries equal to 0, otherwise it could "
-                        + "cause duplicates. See issue FLINK-22311 for details.");
+  @Override
+  public void notifyCheckpointComplete(long checkpointId) {
+    commitUpToCheckpoint(Optional.of(checkpointId));
+  }
 
-        this.xaFacade = Preconditions.checkNotNull(xaFacade);
-        this.xidGenerator = Preconditions.checkNotNull(xidGenerator);
-        this.outputFormat = Preconditions.checkNotNull(outputFormat);
-        this.stateHandler = Preconditions.checkNotNull(stateHandler);
-        this.options = Preconditions.checkNotNull(options);
-        this.xaGroupOps = xaGroupOps;
+  @Override
+  public void invoke(T value, Context context) throws IOException {
+    Preconditions.checkState(currentXid != null, "current xid must not be null");
+    if (LOG.isTraceEnabled()) {
+      LOG.trace("invoke, xid: {}, value: {}", currentXid, value);
     }
+    outputFormat.writeRecord(value);
+  }
 
-    @Override
-    public void initializeState(FunctionInitializationContext context) throws Exception {
-        JdbcXaSinkFunctionState state = stateHandler.load(context);
-        hangingXids = new LinkedList<>(state.getHanging());
-        preparedXids = new ArrayList<>(state.getPrepared());
-        LOG.info(
-                "initialized state: prepared xids: {}, hanging xids: {}",
-                preparedXids.size(),
-                hangingXids.size());
+  @Override
+  public void close() throws Exception {
+    super.close();
+    if (currentXid != null && xaFacade.isOpen()) {
+      try {
+        LOG.debug("remove current transaction before closing, xid={}", currentXid);
+        xaFacade.failAndRollback(currentXid);
+      } catch (Exception e) {
+        LOG.warn("unable to fail/rollback current transaction, xid={}", currentXid, e);
+      }
     }
+    xaFacade.close();
+    xidGenerator.close();
+    // don't format.close(); as we don't want neither to flush nor to close connection here
+    currentXid = null;
+    hangingXids = null;
+    preparedXids = null;
+  }
 
-    @Override
-    public void open(Configuration configuration) throws Exception {
-        super.open(configuration);
-        /**
-         * 启动事务id生成器。
-         */
-        xidGenerator.open();
-        /**
-         * 1、获取XADataSource
-         * 2、获取xaConnection
-         * 3、获取xaResource
-         * 4、从xaConnection获取connection
-         * 5、setReadOnly(false)和setAutoCommit(false)
-         */
-        xaFacade.open();
-        // 获取重试的事务
-        hangingXids = new LinkedList<>(xaGroupOps.failOrRollback(hangingXids).getForRetry());
-        // 事务提交
-        commitUpToCheckpoint(Optional.empty());
-        if (options.isDiscoverAndRollbackOnRecovery()) {
-            // Pending transactions which are not included into the checkpoint might hold locks and
-            // should be rolled back. However, rolling back ALL transactions can cause data loss. So
-            // each subtask first commits transactions from its state and then rolls back discovered
-            // transactions if they belong to it.
-            xaGroupOps.recoverAndRollback(getRuntimeContext(), xidGenerator);
-        }
-        // 启动初始的事务
-        beginTx(0L);
-        outputFormat.setRuntimeContext(getRuntimeContext());
-        // open format only after starting the transaction so it gets a ready to  use connection
-        outputFormat.open(
-                getRuntimeContext().getIndexOfThisSubtask(),
-                getRuntimeContext().getNumberOfParallelSubtasks());
+  private void prepareCurrentTx(long checkpointId) throws IOException {
+    Preconditions.checkState(currentXid != null, "no current xid");
+    Preconditions.checkState(
+        !hangingXids.isEmpty() && hangingXids.peekLast().equals(currentXid),
+        "inconsistent internal state");
+    // 移除最后一个元素
+    hangingXids.pollLast();
+    // write data to database
+    outputFormat.flush();
+    try {
+      // 结束事务，并进行预提交
+      xaFacade.endAndPrepare(currentXid);
+      // 将此预提交的事务放进队列中
+      preparedXids.add(CheckpointAndXid.createNew(checkpointId, currentXid));
+    } catch (XaFacade.EmptyXaTransactionException e) {
+      LOG.info("empty XA transaction (skip), xid: {}, checkpoint {}", currentXid, checkpointId);
+    } catch (Exception e) {
+      ExceptionUtils.rethrowIOException(e);
     }
+    currentXid = null;
+  }
 
-    @Override
-    public void snapshotState(FunctionSnapshotContext context) throws Exception {
-        LOG.debug("snapshot state, checkpointId={}", context.getCheckpointId());
-        //flush and 预提交
-        prepareCurrentTx(context.getCheckpointId());
-        // 开启新的事务
-        beginTx(context.getCheckpointId() + 1);
-        // 存储预提交的事务和重试事务
-        stateHandler.store(JdbcXaSinkFunctionState.of(preparedXids, hangingXids));
+  /** @param checkpointId to associate with the new transaction. */
+  private void beginTx(long checkpointId) throws Exception {
+    Preconditions.checkState(currentXid == null, "currentXid not null");
+    currentXid = xidGenerator.generateXid(getRuntimeContext(), checkpointId);
+    // 将事务id插入队列最后
+    hangingXids.offerLast(currentXid);
+    // 启动事务
+    xaFacade.start(currentXid);
+    if (checkpointId > 0) {
+      // associate outputFormat with a new connection that might have been opened in start()
+      outputFormat.updateExecutor(false);
     }
+  }
 
-
-    @Override
-    public void notifyCheckpointComplete(long checkpointId) {
-        commitUpToCheckpoint(Optional.of(checkpointId));
+  private void commitUpToCheckpoint(Optional<Long> checkpointInclusive) {
+    Tuple2<List<CheckpointAndXid>, List<CheckpointAndXid>> splittedXids =
+        split(preparedXids, checkpointInclusive, true);
+    if (splittedXids.f0.isEmpty()) {
+      checkpointInclusive.ifPresent(cp -> LOG.warn("nothing to commit up to checkpoint: {}", cp));
+    } else {
+      preparedXids = splittedXids.f1;
+      preparedXids.addAll(
+          xaGroupOps
+              .commit(
+                  splittedXids.f0,
+                  options.isAllowOutOfOrderCommits(),
+                  options.getMaxCommitAttempts())
+              .getForRetry());
     }
+  }
 
-    @Override
-    public void invoke(T value, Context context) throws IOException {
-        Preconditions.checkState(currentXid != null, "current xid must not be null");
-        if (LOG.isTraceEnabled()) {
-            LOG.trace("invoke, xid: {}, value: {}", currentXid, value);
-        }
-        outputFormat.writeRecord(value);
-    }
+  private Tuple2<List<CheckpointAndXid>, List<CheckpointAndXid>> split(
+      List<CheckpointAndXid> list, Optional<Long> checkpointInclusive, boolean checkpointIntoLo) {
+    return checkpointInclusive
+        .map(cp -> split(preparedXids, cp, checkpointIntoLo))
+        .orElse(new Tuple2<>(list, new ArrayList<>()));
+  }
 
-    @Override
-    public void close() throws Exception {
-        super.close();
-        if (currentXid != null && xaFacade.isOpen()) {
-            try {
-                LOG.debug("remove current transaction before closing, xid={}", currentXid);
-                xaFacade.failAndRollback(currentXid);
-            } catch (Exception e) {
-                LOG.warn("unable to fail/rollback current transaction, xid={}", currentXid, e);
-            }
-        }
-        xaFacade.close();
-        xidGenerator.close();
-        // don't format.close(); as we don't want neither to flush nor to close connection here
-        currentXid = null;
-        hangingXids = null;
-        preparedXids = null;
-    }
+  private Tuple2<List<CheckpointAndXid>, List<CheckpointAndXid>> split(
+      List<CheckpointAndXid> list, long checkpoint, boolean checkpointIntoLo) {
+    List<CheckpointAndXid> lo = new ArrayList<>(list.size() / 2);
+    List<CheckpointAndXid> hi = new ArrayList<>(list.size() / 2);
+    list.forEach(
+        i -> {
+          if (i.checkpointId < checkpoint || (i.checkpointId == checkpoint && checkpointIntoLo)) {
+            lo.add(i);
+          } else {
+            hi.add(i);
+          }
+        });
+    return new Tuple2<>(lo, hi);
+  }
 
-    private void prepareCurrentTx(long checkpointId) throws IOException {
-        Preconditions.checkState(currentXid != null, "no current xid");
-        Preconditions.checkState(
-                !hangingXids.isEmpty() && hangingXids.peekLast().equals(currentXid),
-                "inconsistent internal state");
-        // 移除最后一个元素
-        hangingXids.pollLast();
-        // write data to database
-        outputFormat.flush();
-        try {
-            // 结束事务，并进行预提交
-            xaFacade.endAndPrepare(currentXid);
-            // 将此预提交的事务放进队列中
-            preparedXids.add(CheckpointAndXid.createNew(checkpointId, currentXid));
-        } catch (XaFacade.EmptyXaTransactionException e) {
-            LOG.info(
-                    "empty XA transaction (skip), xid: {}, checkpoint {}",
-                    currentXid,
-                    checkpointId);
-        } catch (Exception e) {
-            ExceptionUtils.rethrowIOException(e);
-        }
-        currentXid = null;
-    }
-
-    /** @param checkpointId to associate with the new transaction. */
-    private void beginTx(long checkpointId) throws Exception {
-        Preconditions.checkState(currentXid == null, "currentXid not null");
-        currentXid = xidGenerator.generateXid(getRuntimeContext(), checkpointId);
-        // 将事务id插入队列最后
-        hangingXids.offerLast(currentXid);
-        // 启动事务
-        xaFacade.start(currentXid);
-        if (checkpointId > 0) {
-            // associate outputFormat with a new connection that might have been opened in start()
-            outputFormat.updateExecutor(false);
-        }
-    }
-
-    private void commitUpToCheckpoint(Optional<Long> checkpointInclusive) {
-        Tuple2<List<CheckpointAndXid>, List<CheckpointAndXid>> splittedXids =
-                split(preparedXids, checkpointInclusive, true);
-        if (splittedXids.f0.isEmpty()) {
-            checkpointInclusive.ifPresent(
-                    cp -> LOG.warn("nothing to commit up to checkpoint: {}", cp));
-        } else {
-            preparedXids = splittedXids.f1;
-            preparedXids.addAll(
-                    xaGroupOps
-                            .commit(
-                                    splittedXids.f0,
-                                    options.isAllowOutOfOrderCommits(),
-                                    options.getMaxCommitAttempts())
-                            .getForRetry());
-        }
-    }
-
-    private Tuple2<List<CheckpointAndXid>, List<CheckpointAndXid>> split(
-            List<CheckpointAndXid> list,
-            Optional<Long> checkpointInclusive,
-            boolean checkpointIntoLo) {
-        return checkpointInclusive
-                .map(cp -> split(preparedXids, cp, checkpointIntoLo))
-                .orElse(new Tuple2<>(list, new ArrayList<>()));
-    }
-
-    private Tuple2<List<CheckpointAndXid>, List<CheckpointAndXid>> split(
-            List<CheckpointAndXid> list, long checkpoint, boolean checkpointIntoLo) {
-        List<CheckpointAndXid> lo = new ArrayList<>(list.size() / 2);
-        List<CheckpointAndXid> hi = new ArrayList<>(list.size() / 2);
-        list.forEach(
-                i -> {
-                    if (i.checkpointId < checkpoint
-                            || (i.checkpointId == checkpoint && checkpointIntoLo)) {
-                        lo.add(i);
-                    } else {
-                        hi.add(i);
-                    }
-                });
-        return new Tuple2<>(lo, hi);
-    }
-
-    @Override
-    public void setInputType(TypeInformation<?> type, ExecutionConfig executionConfig) {
-        outputFormat.setInputType(type, executionConfig);
-    }
+  @Override
+  public void setInputType(TypeInformation<?> type, ExecutionConfig executionConfig) {
+    outputFormat.setInputType(type, executionConfig);
+  }
 }

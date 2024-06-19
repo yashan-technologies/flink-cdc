@@ -18,17 +18,15 @@
 
 package com.sics.flink.connector.yashandb.internal.executor;
 
-import com.yashandb.jdbc.YasStatement;
-import org.apache.flink.table.data.RowData;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import org.apache.flink.table.data.RowData;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Currently, this statement executor is only used for table/sql to buffer records, because the
@@ -37,54 +35,54 @@ import java.util.function.Function;
  */
 public final class TableBufferedStatementExecutor implements JdbcBatchStatementExecutor<RowData> {
 
-    private final JdbcBatchStatementExecutor<RowData> statementExecutor;
-    private final Function<RowData, RowData> valueTransform;
-    private final List<RowData> buffer = new ArrayList<>();
-    private static final Logger LOG = LoggerFactory.getLogger(TableBufferedStatementExecutor.class);
+  private final JdbcBatchStatementExecutor<RowData> statementExecutor;
+  private final Function<RowData, RowData> valueTransform;
+  private final List<RowData> buffer = new ArrayList<>();
+  private static final Logger LOG = LoggerFactory.getLogger(TableBufferedStatementExecutor.class);
 
-    public TableBufferedStatementExecutor(
-            JdbcBatchStatementExecutor<RowData> statementExecutor,
-            Function<RowData, RowData> valueTransform) {
-        this.statementExecutor = statementExecutor;
-        this.valueTransform = valueTransform;
-    }
+  public TableBufferedStatementExecutor(
+      JdbcBatchStatementExecutor<RowData> statementExecutor,
+      Function<RowData, RowData> valueTransform) {
+    this.statementExecutor = statementExecutor;
+    this.valueTransform = valueTransform;
+  }
 
-    @Override
-    public void prepareStatements(Connection connection) throws SQLException {
-        statementExecutor.prepareStatements(connection);
-    }
+  @Override
+  public void prepareStatements(Connection connection) throws SQLException {
+    statementExecutor.prepareStatements(connection);
+  }
 
-    @Override
-    public void addToBatch(RowData record) throws SQLException {
-        RowData value = valueTransform.apply(record); // copy or not
-        buffer.add(value);
-    }
+  @Override
+  public void addToBatch(RowData record) throws SQLException {
+    RowData value = valueTransform.apply(record); // copy or not
+    buffer.add(value);
+  }
 
-    @Override
-    public void executeBatch() throws SQLException {
-        long start = System.currentTimeMillis();
-        LOG.info("start add batch, batch size: {}, batch time: {}", buffer.size(), start);
-        for (RowData value : buffer) {
-            statementExecutor.addToBatch(value);
-        }
-        long batchEnd = System.currentTimeMillis();
-        LOG.info("end batch , batch size: {}, consume time: {}", buffer.size(), batchEnd - start);
-        statementExecutor.executeBatch();
-        long executeBatchEnd = System.currentTimeMillis();
-        LOG.info(
-                "end execute , batch size: {}, consume time: {}",
-                buffer.size(),
-                executeBatchEnd - batchEnd);
-        buffer.clear();
+  @Override
+  public void executeBatch() throws SQLException {
+    long start = System.currentTimeMillis();
+    LOG.info("start add batch, batch size: {}, batch time: {}", buffer.size(), start);
+    for (RowData value : buffer) {
+      statementExecutor.addToBatch(value);
     }
+    long batchEnd = System.currentTimeMillis();
+    LOG.info("end batch , batch size: {}, consume time: {}", buffer.size(), batchEnd - start);
+    statementExecutor.executeBatch();
+    long executeBatchEnd = System.currentTimeMillis();
+    LOG.info(
+        "end execute , batch size: {}, consume time: {}",
+        buffer.size(),
+        executeBatchEnd - batchEnd);
+    buffer.clear();
+  }
 
-    @Override
-    public void closeStatements() throws SQLException {
-        statementExecutor.closeStatements();
-    }
+  @Override
+  public void closeStatements() throws SQLException {
+    statementExecutor.closeStatements();
+  }
 
-    @Override
-    public long getBufferSize() {
-        return buffer.size();
-    }
+  @Override
+  public long getBufferSize() {
+    return buffer.size();
+  }
 }

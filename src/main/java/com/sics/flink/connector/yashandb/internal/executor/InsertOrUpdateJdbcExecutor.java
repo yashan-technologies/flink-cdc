@@ -17,13 +17,10 @@
 
 package com.sics.flink.connector.yashandb.internal.executor;
 
+import static org.apache.flink.util.Preconditions.checkNotNull;
+
 import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
 import com.yashandb.jdbc.YasStatement;
-import org.apache.flink.annotation.Internal;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import javax.annotation.Nonnull;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -32,8 +29,10 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
-
-import static org.apache.flink.util.Preconditions.checkNotNull;
+import javax.annotation.Nonnull;
+import org.apache.flink.annotation.Internal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * {@link JdbcBatchStatementExecutor} that provides upsert semantics by updating row if it exists
@@ -44,126 +43,124 @@ import static org.apache.flink.util.Preconditions.checkNotNull;
 @Internal
 public final class InsertOrUpdateJdbcExecutor<R, K, V> implements JdbcBatchStatementExecutor<R> {
 
-    private static final Logger LOG = LoggerFactory.getLogger(InsertOrUpdateJdbcExecutor.class);
+  private static final Logger LOG = LoggerFactory.getLogger(InsertOrUpdateJdbcExecutor.class);
 
-    private final String existSQL;
-    private final String insertSQL;
-    private final String updateSQL;
+  private final String existSQL;
+  private final String insertSQL;
+  private final String updateSQL;
 
-    private final JdbcStatementBuilder<K> existSetter;
-    private final JdbcStatementBuilder<V> insertSetter;
-    private final JdbcStatementBuilder<V> updateSetter;
+  private final JdbcStatementBuilder<K> existSetter;
+  private final JdbcStatementBuilder<V> insertSetter;
+  private final JdbcStatementBuilder<V> updateSetter;
 
-    private final Function<R, K> keyExtractor;
-    private final Function<R, V> valueMapper;
+  private final Function<R, K> keyExtractor;
+  private final Function<R, V> valueMapper;
 
-    private final Map<K, V> batch;
+  private final Map<K, V> batch;
 
-    private transient PreparedStatement existStatement;
-    private transient PreparedStatement insertStatement;
-    private transient PreparedStatement updateStatement;
+  private transient PreparedStatement existStatement;
+  private transient PreparedStatement insertStatement;
+  private transient PreparedStatement updateStatement;
 
-    public InsertOrUpdateJdbcExecutor(
-            @Nonnull String existSQL,
-            @Nonnull String insertSQL,
-            @Nonnull String updateSQL,
-            @Nonnull JdbcStatementBuilder<K> existSetter,
-            @Nonnull JdbcStatementBuilder<V> insertSetter,
-            @Nonnull JdbcStatementBuilder<V> updateSetter,
-            @Nonnull Function<R, K> keyExtractor,
-            @Nonnull Function<R, V> valueExtractor) {
-        this.existSQL = checkNotNull(existSQL);
-        this.insertSQL = checkNotNull(insertSQL);
-        this.updateSQL = checkNotNull(updateSQL);
-        this.existSetter = checkNotNull(existSetter);
-        this.insertSetter = checkNotNull(insertSetter);
-        this.updateSetter = checkNotNull(updateSetter);
-        this.keyExtractor = checkNotNull(keyExtractor);
-        this.valueMapper = checkNotNull(valueExtractor);
-        this.batch = new HashMap<>();
+  public InsertOrUpdateJdbcExecutor(
+      @Nonnull String existSQL,
+      @Nonnull String insertSQL,
+      @Nonnull String updateSQL,
+      @Nonnull JdbcStatementBuilder<K> existSetter,
+      @Nonnull JdbcStatementBuilder<V> insertSetter,
+      @Nonnull JdbcStatementBuilder<V> updateSetter,
+      @Nonnull Function<R, K> keyExtractor,
+      @Nonnull Function<R, V> valueExtractor) {
+    this.existSQL = checkNotNull(existSQL);
+    this.insertSQL = checkNotNull(insertSQL);
+    this.updateSQL = checkNotNull(updateSQL);
+    this.existSetter = checkNotNull(existSetter);
+    this.insertSetter = checkNotNull(insertSetter);
+    this.updateSetter = checkNotNull(updateSetter);
+    this.keyExtractor = checkNotNull(keyExtractor);
+    this.valueMapper = checkNotNull(valueExtractor);
+    this.batch = new HashMap<>();
+  }
+
+  @Override
+  public void prepareStatements(Connection connection) throws SQLException {
+    existStatement = connection.prepareStatement(existSQL);
+    insertStatement = connection.prepareStatement(insertSQL);
+    updateStatement = connection.prepareStatement(updateSQL);
+  }
+
+  @Override
+  public void addToBatch(R record) {
+    batch.put(keyExtractor.apply(record), valueMapper.apply(record));
+  }
+
+  @Override
+  public void executeBatch() throws SQLException {
+    if (!batch.isEmpty()) {
+      for (Map.Entry<K, V> entry : batch.entrySet()) {
+        processOneRowInBatch(entry.getKey(), entry.getValue());
+      }
+      updateStatement.executeBatch();
+      insertStatement.executeBatch();
+      dealWithFailedRecord();
+      updateSize = 0;
+      insertSize = 0;
+      batch.clear();
+    }
+  }
+
+  private int updateSize = 0;
+  private int insertSize = 0;
+
+  private void dealWithFailedRecord() {
+    String msg;
+    for (int i = 0; i < updateSize; i++) {
+      if ((msg = ((YasStatement) updateStatement).getBatchError(i)) != null) {
+        LOG.info("batch error: {}", msg);
+        RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
+        throw runtimeException;
+      }
     }
 
-    @Override
-    public void prepareStatements(Connection connection) throws SQLException {
-        existStatement = connection.prepareStatement(existSQL);
-        insertStatement = connection.prepareStatement(insertSQL);
-        updateStatement = connection.prepareStatement(updateSQL);
+    for (int i = 0; i < insertSize; i++) {
+      if ((msg = ((YasStatement) updateStatement).getBatchError(i)) != null) {
+        LOG.info("batch error: {}", msg);
+        RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
+        throw runtimeException;
+      }
     }
+  }
 
-    @Override
-    public void addToBatch(R record) {
-        batch.put(keyExtractor.apply(record), valueMapper.apply(record));
+  private void processOneRowInBatch(K pk, V row) throws SQLException {
+    if (exist(pk)) {
+      updateSize++;
+      updateSetter.accept(updateStatement, row);
+      updateStatement.addBatch();
+    } else {
+      insertSize++;
+      insertSetter.accept(insertStatement, row);
+      insertStatement.addBatch();
     }
+  }
 
-    @Override
-    public void executeBatch() throws SQLException {
-        if (!batch.isEmpty()) {
-            for (Map.Entry<K, V> entry : batch.entrySet()) {
-                processOneRowInBatch(entry.getKey(), entry.getValue());
-            }
-            updateStatement.executeBatch();
-            insertStatement.executeBatch();
-            dealWithFailedRecord();
-            updateSize = 0;
-            insertSize = 0;
-            batch.clear();
-        }
+  private boolean exist(K pk) throws SQLException {
+    existSetter.accept(existStatement, pk);
+    try (ResultSet resultSet = existStatement.executeQuery()) {
+      return resultSet.next();
     }
+  }
 
-    private int updateSize = 0;
-    private int insertSize = 0;
-
-    private void dealWithFailedRecord() {
-        String msg;
-        for (int i = 0; i < updateSize; i++) {
-            if ((msg = ((YasStatement) updateStatement).getBatchError(i)) != null) {
-                LOG.info("batch error: {}",msg);
-                RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
-                throw runtimeException;
-            }
-        }
-
-        for (int i = 0; i < insertSize; i++) {
-            if ((msg = ((YasStatement) updateStatement).getBatchError(i)) != null) {
-                LOG.info("batch error: {}",msg);
-                RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
-                throw runtimeException;
-            }
-        }
+  @Override
+  public void closeStatements() throws SQLException {
+    for (PreparedStatement s : Arrays.asList(existStatement, insertStatement, updateStatement)) {
+      if (s != null) {
+        s.close();
+      }
     }
+  }
 
-
-    private void processOneRowInBatch(K pk, V row) throws SQLException {
-        if (exist(pk)) {
-            updateSize++;
-            updateSetter.accept(updateStatement, row);
-            updateStatement.addBatch();
-        } else {
-            insertSize++;
-            insertSetter.accept(insertStatement, row);
-            insertStatement.addBatch();
-        }
-    }
-
-    private boolean exist(K pk) throws SQLException {
-        existSetter.accept(existStatement, pk);
-        try (ResultSet resultSet = existStatement.executeQuery()) {
-            return resultSet.next();
-        }
-    }
-
-    @Override
-    public void closeStatements() throws SQLException {
-        for (PreparedStatement s :
-                Arrays.asList(existStatement, insertStatement, updateStatement)) {
-            if (s != null) {
-                s.close();
-            }
-        }
-    }
-
-    @Override
-    public long getBufferSize() {
-        return batch.size();
-    }
+  @Override
+  public long getBufferSize() {
+    return batch.size();
+  }
 }

@@ -18,9 +18,8 @@
 
 package com.sics.flink.connector.yashandb.split;
 
-import org.apache.flink.annotation.Experimental;
-
 import java.io.Serializable;
+import org.apache.flink.annotation.Experimental;
 
 /**
  * This interface is used by the {@link JdbcInputFormat} to compute the list of parallel query to
@@ -30,6 +29,6 @@ import java.io.Serializable;
 @Experimental
 public interface JdbcParameterValuesProvider {
 
-    /** Returns the necessary parameters array to use for query in parallel a table. */
-    Serializable[][] getParameterValues();
+  /** Returns the necessary parameters array to use for query in parallel a table. */
+  Serializable[][] getParameterValues();
 }

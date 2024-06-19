@@ -18,12 +18,11 @@
 package com.sics.flink.connector.yashandb;
 
 import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExecutor;
-import org.apache.flink.annotation.PublicEvolving;
-import org.apache.flink.util.function.BiConsumerWithException;
-
 import java.io.Serializable;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import org.apache.flink.annotation.PublicEvolving;
+import org.apache.flink.util.function.BiConsumerWithException;
 
 /**
  * Sets {@link PreparedStatement} parameters to use in JDBC Sink based on a specific type of
@@ -35,4 +34,4 @@ import java.sql.SQLException;
  */
 @PublicEvolving
 public interface JdbcStatementBuilder<T>
-        extends BiConsumerWithException<PreparedStatement, T, SQLException>, Serializable {}
+    extends BiConsumerWithException<PreparedStatement, T, SQLException>, Serializable {}

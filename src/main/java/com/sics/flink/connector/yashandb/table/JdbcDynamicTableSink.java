@@ -18,10 +18,13 @@
 
 package com.sics.flink.connector.yashandb.table;
 
+import static org.apache.flink.util.Preconditions.checkState;
+
 import com.sics.flink.connector.yashandb.JdbcExecutionOptions;
 import com.sics.flink.connector.yashandb.internal.GenericJdbcSinkFunction;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
+import java.util.Objects;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.table.connector.ChangelogMode;
@@ -31,95 +34,89 @@ import org.apache.flink.table.data.RowData;
 import org.apache.flink.table.types.DataType;
 import org.apache.flink.types.RowKind;
 
-import java.util.Objects;
-
-import static org.apache.flink.util.Preconditions.checkState;
-
 /** A {@link DynamicTableSink} for JDBC. */
 @Internal
 public class JdbcDynamicTableSink implements DynamicTableSink {
 
-    private final InternalJdbcConnectionOptions jdbcOptions;
-    private final JdbcExecutionOptions executionOptions;
-    private final JdbcDmlOptions dmlOptions;
-    private final DataType physicalRowDataType;
-    private final String dialectName;
+  private final InternalJdbcConnectionOptions jdbcOptions;
+  private final JdbcExecutionOptions executionOptions;
+  private final JdbcDmlOptions dmlOptions;
+  private final DataType physicalRowDataType;
+  private final String dialectName;
 
-    public JdbcDynamicTableSink(
-            InternalJdbcConnectionOptions jdbcOptions,
-            JdbcExecutionOptions executionOptions,
-            JdbcDmlOptions dmlOptions,
-            DataType physicalRowDataType) {
-        this.jdbcOptions = jdbcOptions;
-        this.executionOptions = executionOptions;
-        this.dmlOptions = dmlOptions;
-        this.physicalRowDataType = physicalRowDataType;
-        this.dialectName = dmlOptions.getDialect().dialectName();
+  public JdbcDynamicTableSink(
+      InternalJdbcConnectionOptions jdbcOptions,
+      JdbcExecutionOptions executionOptions,
+      JdbcDmlOptions dmlOptions,
+      DataType physicalRowDataType) {
+    this.jdbcOptions = jdbcOptions;
+    this.executionOptions = executionOptions;
+    this.dmlOptions = dmlOptions;
+    this.physicalRowDataType = physicalRowDataType;
+    this.dialectName = dmlOptions.getDialect().dialectName();
+  }
+
+  @Override
+  public ChangelogMode getChangelogMode(ChangelogMode requestedMode) {
+    //        validatePrimaryKey(requestedMode);
+    return ChangelogMode.newBuilder()
+        .addContainedKind(RowKind.INSERT)
+        .addContainedKind(RowKind.DELETE)
+        .addContainedKind(RowKind.UPDATE_AFTER)
+        .build();
+  }
+
+  private void validatePrimaryKey(ChangelogMode requestedMode) {
+    checkState(
+        ChangelogMode.insertOnly().equals(requestedMode) || dmlOptions.getKeyFields().isPresent(),
+        "please declare primary key for sink table when query contains update/delete record.");
+  }
+
+  @Override
+  public SinkRuntimeProvider getSinkRuntimeProvider(Context context) {
+    final TypeInformation<RowData> rowDataTypeInformation =
+        context.createTypeInformation(physicalRowDataType);
+    final JdbcOutputFormatBuilder builder = new JdbcOutputFormatBuilder();
+
+    builder.setJdbcOptions(jdbcOptions);
+    builder.setJdbcDmlOptions(dmlOptions);
+    builder.setJdbcExecutionOptions(executionOptions);
+    builder.setRowDataTypeInfo(rowDataTypeInformation);
+    builder.setFieldDataTypes(
+        DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]));
+    return SinkFunctionProvider.of(
+        new GenericJdbcSinkFunction<>(builder.build()), jdbcOptions.getParallelism());
+  }
+
+  @Override
+  public DynamicTableSink copy() {
+    return new JdbcDynamicTableSink(jdbcOptions, executionOptions, dmlOptions, physicalRowDataType);
+  }
+
+  @Override
+  public String asSummaryString() {
+    return "JDBC:" + dialectName;
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
     }
-
-    @Override
-    public ChangelogMode getChangelogMode(ChangelogMode requestedMode) {
-//        validatePrimaryKey(requestedMode);
-        return ChangelogMode.newBuilder()
-                .addContainedKind(RowKind.INSERT)
-                .addContainedKind(RowKind.DELETE)
-                .addContainedKind(RowKind.UPDATE_AFTER)
-                .build();
+    if (!(o instanceof JdbcDynamicTableSink)) {
+      return false;
     }
+    JdbcDynamicTableSink that = (JdbcDynamicTableSink) o;
+    return Objects.equals(jdbcOptions, that.jdbcOptions)
+        && Objects.equals(executionOptions, that.executionOptions)
+        && Objects.equals(dmlOptions, that.dmlOptions)
+        && Objects.equals(physicalRowDataType, that.physicalRowDataType)
+        && Objects.equals(dialectName, that.dialectName);
+  }
 
-    private void validatePrimaryKey(ChangelogMode requestedMode) {
-        checkState(
-                ChangelogMode.insertOnly().equals(requestedMode)
-                        || dmlOptions.getKeyFields().isPresent(),
-                "please declare primary key for sink table when query contains update/delete record.");
-    }
-
-    @Override
-    public SinkRuntimeProvider getSinkRuntimeProvider(Context context) {
-        final TypeInformation<RowData> rowDataTypeInformation =
-                context.createTypeInformation(physicalRowDataType);
-        final JdbcOutputFormatBuilder builder = new JdbcOutputFormatBuilder();
-
-        builder.setJdbcOptions(jdbcOptions);
-        builder.setJdbcDmlOptions(dmlOptions);
-        builder.setJdbcExecutionOptions(executionOptions);
-        builder.setRowDataTypeInfo(rowDataTypeInformation);
-        builder.setFieldDataTypes(
-                DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]));
-        return SinkFunctionProvider.of(
-                new GenericJdbcSinkFunction<>(builder.build()), jdbcOptions.getParallelism());
-    }
-
-    @Override
-    public DynamicTableSink copy() {
-        return new JdbcDynamicTableSink(
-                jdbcOptions, executionOptions, dmlOptions, physicalRowDataType);
-    }
-
-    @Override
-    public String asSummaryString() {
-        return "JDBC:" + dialectName;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (!(o instanceof JdbcDynamicTableSink)) {
-            return false;
-        }
-        JdbcDynamicTableSink that = (JdbcDynamicTableSink) o;
-        return Objects.equals(jdbcOptions, that.jdbcOptions)
-                && Objects.equals(executionOptions, that.executionOptions)
-                && Objects.equals(dmlOptions, that.dmlOptions)
-                && Objects.equals(physicalRowDataType, that.physicalRowDataType)
-                && Objects.equals(dialectName, that.dialectName);
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(
-                jdbcOptions, executionOptions, dmlOptions, physicalRowDataType, dialectName);
-    }
+  @Override
+  public int hashCode() {
+    return Objects.hash(
+        jdbcOptions, executionOptions, dmlOptions, physicalRowDataType, dialectName);
+  }
 }

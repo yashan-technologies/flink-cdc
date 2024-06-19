@@ -18,15 +18,14 @@
 package com.sics.flink.connector.yashandb.xa;
 
 import com.sics.flink.connector.yashandb.internal.connection.JdbcConnectionProvider;
-import org.apache.flink.annotation.Internal;
-import org.apache.flink.util.FlinkRuntimeException;
-
-import javax.sql.XADataSource;
-import javax.transaction.xa.XAException;
-import javax.transaction.xa.Xid;
 import java.io.Serializable;
 import java.util.Collection;
 import java.util.function.Supplier;
+import javax.sql.XADataSource;
+import javax.transaction.xa.XAException;
+import javax.transaction.xa.Xid;
+import org.apache.flink.annotation.Internal;
+import org.apache.flink.util.FlinkRuntimeException;
 
 /**
  * Facade to the XA operations relevant to {@link
@@ -48,74 +47,73 @@ import java.util.function.Supplier;
 @Internal
 public interface XaFacade extends JdbcConnectionProvider, Serializable, AutoCloseable {
 
-    /** @return a non-serializable instance. */
-    static XaFacade fromXaDataSourceSupplier(
-            Supplier<XADataSource> dataSourceSupplier,
-            Integer timeoutSec,
-            boolean transactionPerConnection) {
-        return transactionPerConnection
-                ? new XaFacadePoolingImpl(() -> new XaFacadeImpl(dataSourceSupplier, timeoutSec))
-                : new XaFacadeImpl(dataSourceSupplier, timeoutSec);
+  /** @return a non-serializable instance. */
+  static XaFacade fromXaDataSourceSupplier(
+      Supplier<XADataSource> dataSourceSupplier,
+      Integer timeoutSec,
+      boolean transactionPerConnection) {
+    return transactionPerConnection
+        ? new XaFacadePoolingImpl(() -> new XaFacadeImpl(dataSourceSupplier, timeoutSec))
+        : new XaFacadeImpl(dataSourceSupplier, timeoutSec);
+  }
+
+  void open() throws Exception;
+
+  boolean isOpen();
+
+  /** Start a new transaction. */
+  void start(Xid xid) throws Exception;
+
+  /** End and then prepare the transaction. Transaction can't be resumed afterwards. */
+  void endAndPrepare(Xid xid) throws Exception;
+
+  /**
+   * Commit previously prepared transaction.
+   *
+   * @param ignoreUnknown whether to ignore {@link XAException#XAER_NOTA XAER_NOTA} error.
+   */
+  void commit(Xid xid, boolean ignoreUnknown) throws TransientXaException;
+
+  /** Rollback previously prepared transaction. */
+  void rollback(Xid xid) throws TransientXaException;
+
+  /**
+   * End transaction as {@link javax.transaction.xa.XAResource#TMFAIL failed}; in case of error, try
+   * to roll it back.
+   */
+  void failAndRollback(Xid xid) throws TransientXaException;
+
+  /**
+   * Note: this can block on some non-MVCC databases if there are ended not prepared transactions.
+   */
+  Collection<Xid> recover() throws TransientXaException;
+
+  /**
+   * Thrown by {@link XaFacade} when RM responds with {@link
+   * javax.transaction.xa.XAResource#XA_RDONLY XA_RDONLY} indicating that the transaction doesn't
+   * include any changes. When such a transaction is committed RM may return an error (usually,
+   * {@link XAException#XAER_NOTA XAER_NOTA}).
+   */
+  class EmptyXaTransactionException extends FlinkRuntimeException {
+    private final Xid xid;
+
+    EmptyXaTransactionException(Xid xid) {
+      super("end response XA_RDONLY, xid: " + xid);
+      this.xid = xid;
     }
 
-    void open() throws Exception;
-
-    boolean isOpen();
-
-    /** Start a new transaction. */
-    void start(Xid xid) throws Exception;
-
-    /** End and then prepare the transaction. Transaction can't be resumed afterwards. */
-    void endAndPrepare(Xid xid) throws Exception;
-
-    /**
-     * Commit previously prepared transaction.
-     *
-     * @param ignoreUnknown whether to ignore {@link XAException#XAER_NOTA
-     *     XAER_NOTA} error.
-     */
-    void commit(Xid xid, boolean ignoreUnknown) throws TransientXaException;
-
-    /** Rollback previously prepared transaction. */
-    void rollback(Xid xid) throws TransientXaException;
-
-    /**
-     * End transaction as {@link javax.transaction.xa.XAResource#TMFAIL failed}; in case of error,
-     * try to roll it back.
-     */
-    void failAndRollback(Xid xid) throws TransientXaException;
-
-    /**
-     * Note: this can block on some non-MVCC databases if there are ended not prepared transactions.
-     */
-    Collection<Xid> recover() throws TransientXaException;
-
-    /**
-     * Thrown by {@link XaFacade} when RM responds with {@link
-     * javax.transaction.xa.XAResource#XA_RDONLY XA_RDONLY} indicating that the transaction doesn't
-     * include any changes. When such a transaction is committed RM may return an error (usually,
-     * {@link XAException#XAER_NOTA XAER_NOTA}).
-     */
-    class EmptyXaTransactionException extends FlinkRuntimeException {
-        private final Xid xid;
-
-        EmptyXaTransactionException(Xid xid) {
-            super("end response XA_RDONLY, xid: " + xid);
-            this.xid = xid;
-        }
-
-        public Xid getXid() {
-            return xid;
-        }
+    public Xid getXid() {
+      return xid;
     }
+  }
 
-    /**
-     * Indicates a transient or unknown failure from the resource manager (see {@link
-     * XAException#XA_RBTRANSIENT XA_RBTRANSIENT}, {@link XAException#XAER_RMFAIL XAER_RMFAIL}).
-     */
-    class TransientXaException extends FlinkRuntimeException {
-        TransientXaException(XAException cause) {
-            super(cause);
-        }
+  /**
+   * Indicates a transient or unknown failure from the resource manager (see {@link
+   * XAException#XA_RBTRANSIENT XA_RBTRANSIENT}, {@link XAException#XAER_RMFAIL XAER_RMFAIL}).
+   */
+  class TransientXaException extends FlinkRuntimeException {
+    TransientXaException(XAException cause) {
+      super(cause);
     }
+  }
 }

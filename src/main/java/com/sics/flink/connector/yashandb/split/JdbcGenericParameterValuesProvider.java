@@ -18,9 +18,8 @@
 
 package com.sics.flink.connector.yashandb.split;
 
-import org.apache.flink.annotation.Experimental;
-
 import java.io.Serializable;
+import org.apache.flink.annotation.Experimental;
 
 /**
  * This splits generator actually does nothing but wrapping the query parameters computed by the
@@ -29,15 +28,15 @@ import java.io.Serializable;
 @Experimental
 public class JdbcGenericParameterValuesProvider implements JdbcParameterValuesProvider {
 
-    private final Serializable[][] parameters;
+  private final Serializable[][] parameters;
 
-    public JdbcGenericParameterValuesProvider(Serializable[][] parameters) {
-        this.parameters = parameters;
-    }
+  public JdbcGenericParameterValuesProvider(Serializable[][] parameters) {
+    this.parameters = parameters;
+  }
 
-    @Override
-    public Serializable[][] getParameterValues() {
-        // do nothing...precomputed externally
-        return parameters;
-    }
+  @Override
+  public Serializable[][] getParameterValues() {
+    // do nothing...precomputed externally
+    return parameters;
+  }
 }

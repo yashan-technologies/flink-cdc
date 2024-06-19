@@ -18,17 +18,16 @@
 
 package com.sics.flink.connector.yashandb.internal.executor;
 
+import static org.apache.flink.util.Preconditions.checkNotNull;
+
 import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbRowConverter;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
 import com.sics.flink.connector.yashandb.statement.StatementFactory;
-import org.apache.flink.table.data.RowData;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-
-import static org.apache.flink.util.Preconditions.checkNotNull;
+import org.apache.flink.table.data.RowData;
 
 /**
  * A {@link JdbcBatchStatementExecutor} that simply adds the records into batches of {@link
@@ -36,55 +35,54 @@ import static org.apache.flink.util.Preconditions.checkNotNull;
  */
 public final class TableSimpleStatementExecutor implements JdbcBatchStatementExecutor<RowData> {
 
-    private final StatementFactory stmtFactory;
-    private final JdbcRowConverter converter;
+  private final StatementFactory stmtFactory;
+  private final JdbcRowConverter converter;
 
-    private transient FieldNamedPreparedStatement st;
+  private transient FieldNamedPreparedStatement st;
 
-    /**
-     * Keep in mind object reuse: if it's on then key extractor may be required to return new
-     * object.
-     */
-    public TableSimpleStatementExecutor(StatementFactory stmtFactory, JdbcRowConverter converter) {
-        this.stmtFactory = checkNotNull(stmtFactory);
-        this.converter = checkNotNull(converter);
+  /**
+   * Keep in mind object reuse: if it's on then key extractor may be required to return new object.
+   */
+  public TableSimpleStatementExecutor(StatementFactory stmtFactory, JdbcRowConverter converter) {
+    this.stmtFactory = checkNotNull(stmtFactory);
+    this.converter = checkNotNull(converter);
+  }
+
+  @Override
+  public void prepareStatements(Connection connection) throws SQLException {
+    st = stmtFactory.createStatement(connection);
+    // YashanDB convertor support UDT need UDT TYPE, UDT TYPE need table name and connection
+    // query database, which operation in FieldNamedPreparedStatement.
+    if (converter instanceof YashandbRowConverter) {
+      ((YashandbRowConverter) converter).reCreateExternalConverter(st.getIndexUDTTypeMap());
     }
+  }
 
-    @Override
-    public void prepareStatements(Connection connection) throws SQLException {
-        st = stmtFactory.createStatement(connection);
-        // YashanDB convertor support UDT need UDT TYPE, UDT TYPE need table name and connection
-        // query database, which operation in FieldNamedPreparedStatement.
-        if (converter instanceof YashandbRowConverter) {
-            ((YashandbRowConverter) converter).reCreateExternalConverter(st.getIndexUDTTypeMap());
-        }
-    }
+  @Override
+  public void addToBatch(RowData record) throws SQLException {
+    converter.toExternal(record, st);
+    st.addBatch();
+  }
 
-    @Override
-    public void addToBatch(RowData record) throws SQLException {
-        converter.toExternal(record, st);
-        st.addBatch();
-    }
+  @Override
+  public void executeBatch() throws SQLException {
+    st.executeBatch();
+  }
 
-    @Override
-    public void executeBatch() throws SQLException {
-        st.executeBatch();
+  @Override
+  public void closeStatements() throws SQLException {
+    if (st != null) {
+      st.close();
+      st = null;
     }
+  }
 
-    @Override
-    public void closeStatements() throws SQLException {
-        if (st != null) {
-            st.close();
-            st = null;
-        }
-    }
+  public PreparedStatement getPreparedStatement() {
+    return st.getPreparedStatement();
+  }
 
-    public PreparedStatement getPreparedStatement(){
-        return st.getPreparedStatement();
-    }
-
-    @Override
-    public long getBufferSize() {
-        return 0;
-    }
+  @Override
+  public long getBufferSize() {
+    return 0;
+  }
 }

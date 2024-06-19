@@ -18,41 +18,40 @@
 
 package com.sics.flink.connector.yashandb.split;
 
+import java.io.Serializable;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.util.Preconditions;
-
-import java.io.Serializable;
 
 /** Combine 2 {@link JdbcParameterValuesProvider} into 1. */
 @Internal
 public class CompositeJdbcParameterValuesProvider implements JdbcParameterValuesProvider {
-    JdbcParameterValuesProvider a;
-    JdbcParameterValuesProvider b;
+  JdbcParameterValuesProvider a;
+  JdbcParameterValuesProvider b;
 
-    public CompositeJdbcParameterValuesProvider(
-            JdbcParameterValuesProvider a, JdbcParameterValuesProvider b) {
-        Preconditions.checkArgument(
-                a.getParameterValues().length == b.getParameterValues().length,
-                "Both JdbcParameterValuesProvider should have the same length.");
-        this.a = a;
-        this.b = b;
+  public CompositeJdbcParameterValuesProvider(
+      JdbcParameterValuesProvider a, JdbcParameterValuesProvider b) {
+    Preconditions.checkArgument(
+        a.getParameterValues().length == b.getParameterValues().length,
+        "Both JdbcParameterValuesProvider should have the same length.");
+    this.a = a;
+    this.b = b;
+  }
+
+  @Override
+  public Serializable[][] getParameterValues() {
+    int batchNum = this.a.getParameterValues().length;
+    Serializable[][] parameters = new Serializable[batchNum][];
+    for (int i = 0; i < batchNum; i++) {
+      Serializable[] aSlice = a.getParameterValues()[i];
+      Serializable[] bSlice = b.getParameterValues()[i];
+      int totalLen = aSlice.length + bSlice.length;
+
+      Serializable[] batchParams = new Serializable[totalLen];
+
+      System.arraycopy(aSlice, 0, batchParams, 0, aSlice.length);
+      System.arraycopy(bSlice, 0, batchParams, aSlice.length, bSlice.length);
+      parameters[i] = batchParams;
     }
-
-    @Override
-    public Serializable[][] getParameterValues() {
-        int batchNum = this.a.getParameterValues().length;
-        Serializable[][] parameters = new Serializable[batchNum][];
-        for (int i = 0; i < batchNum; i++) {
-            Serializable[] aSlice = a.getParameterValues()[i];
-            Serializable[] bSlice = b.getParameterValues()[i];
-            int totalLen = aSlice.length + bSlice.length;
-
-            Serializable[] batchParams = new Serializable[totalLen];
-
-            System.arraycopy(aSlice, 0, batchParams, 0, aSlice.length);
-            System.arraycopy(bSlice, 0, batchParams, aSlice.length, bSlice.length);
-            parameters[i] = batchParams;
-        }
-        return parameters;
-    }
+    return parameters;
+  }
 }

@@ -2,12 +2,12 @@ package com.sics.flink.connector.yashandb.constant;
 
 /** Constant class. */
 public class Constant {
-    private Constant() {}
+  private Constant() {}
 
-    public static final String QUERY_UDT_TYPE_SQL =
-            "select COLUMN_NAME,DATA_TYPE,DATA_TYPE_OWNER from ALL_TAB_COLUMNS where OWNER = '%s' and TABLE_NAME = '%s'";
+  public static final String QUERY_UDT_TYPE_SQL =
+      "select COLUMN_NAME,DATA_TYPE,DATA_TYPE_OWNER from ALL_TAB_COLUMNS where OWNER = '%s' and TABLE_NAME = '%s'";
 
-    public static final String YASHANDB_DRIVER = "YashanDB JDBC Driver";
+  public static final String YASHANDB_DRIVER = "YashanDB JDBC Driver";
 
-    public static final char QUOTE_CHAR = '"';
+  public static final char QUOTE_CHAR = '"';
 }

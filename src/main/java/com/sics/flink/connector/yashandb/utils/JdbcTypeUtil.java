@@ -18,19 +18,6 @@
 
 package com.sics.flink.connector.yashandb.utils;
 
-import org.apache.flink.annotation.Internal;
-import org.apache.flink.api.common.typeinfo.LocalTimeTypeInfo;
-import org.apache.flink.api.common.typeinfo.PrimitiveArrayTypeInfo;
-import org.apache.flink.api.common.typeinfo.SqlTimeTypeInfo;
-import org.apache.flink.api.common.typeinfo.TypeInformation;
-import org.apache.flink.api.java.typeutils.ObjectArrayTypeInfo;
-import org.apache.flink.table.types.logical.LogicalTypeRoot;
-
-import java.sql.Types;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
-
 import static org.apache.flink.api.common.typeinfo.BasicTypeInfo.BIG_DEC_TYPE_INFO;
 import static org.apache.flink.api.common.typeinfo.BasicTypeInfo.BOOLEAN_TYPE_INFO;
 import static org.apache.flink.api.common.typeinfo.BasicTypeInfo.BYTE_TYPE_INFO;
@@ -59,76 +46,88 @@ import static org.apache.flink.table.types.logical.LogicalTypeRoot.TINYINT;
 import static org.apache.flink.table.types.logical.LogicalTypeRoot.VARBINARY;
 import static org.apache.flink.table.types.logical.LogicalTypeRoot.VARCHAR;
 
+import java.sql.Types;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import org.apache.flink.annotation.Internal;
+import org.apache.flink.api.common.typeinfo.LocalTimeTypeInfo;
+import org.apache.flink.api.common.typeinfo.PrimitiveArrayTypeInfo;
+import org.apache.flink.api.common.typeinfo.SqlTimeTypeInfo;
+import org.apache.flink.api.common.typeinfo.TypeInformation;
+import org.apache.flink.api.java.typeutils.ObjectArrayTypeInfo;
+import org.apache.flink.table.types.logical.LogicalTypeRoot;
+
 /** Utils for jdbc type. */
 @Internal
 public class JdbcTypeUtil {
 
-    private static final Map<TypeInformation<?>, Integer> TYPE_MAPPING;
+  private static final Map<TypeInformation<?>, Integer> TYPE_MAPPING;
 
-    static {
-        HashMap<TypeInformation<?>, Integer> m = new HashMap<>();
-        m.put(STRING_TYPE_INFO, Types.VARCHAR);
-        m.put(BOOLEAN_TYPE_INFO, Types.BOOLEAN);
-        m.put(BYTE_TYPE_INFO, Types.TINYINT);
-        m.put(SHORT_TYPE_INFO, Types.SMALLINT);
-        m.put(INT_TYPE_INFO, Types.INTEGER);
-        m.put(LONG_TYPE_INFO, Types.BIGINT);
-        m.put(FLOAT_TYPE_INFO, Types.REAL);
-        m.put(DOUBLE_TYPE_INFO, Types.DOUBLE);
-        m.put(SqlTimeTypeInfo.DATE, Types.DATE);
-        m.put(SqlTimeTypeInfo.TIME, Types.TIME);
-        m.put(SqlTimeTypeInfo.TIMESTAMP, Types.TIMESTAMP);
-        m.put(LocalTimeTypeInfo.LOCAL_DATE, Types.DATE);
-        m.put(LocalTimeTypeInfo.LOCAL_TIME, Types.TIME);
-        m.put(LocalTimeTypeInfo.LOCAL_DATE_TIME, Types.TIMESTAMP);
-        m.put(BIG_DEC_TYPE_INFO, Types.DECIMAL);
-        m.put(BYTE_PRIMITIVE_ARRAY_TYPE_INFO, Types.BINARY);
-        TYPE_MAPPING = Collections.unmodifiableMap(m);
+  static {
+    HashMap<TypeInformation<?>, Integer> m = new HashMap<>();
+    m.put(STRING_TYPE_INFO, Types.VARCHAR);
+    m.put(BOOLEAN_TYPE_INFO, Types.BOOLEAN);
+    m.put(BYTE_TYPE_INFO, Types.TINYINT);
+    m.put(SHORT_TYPE_INFO, Types.SMALLINT);
+    m.put(INT_TYPE_INFO, Types.INTEGER);
+    m.put(LONG_TYPE_INFO, Types.BIGINT);
+    m.put(FLOAT_TYPE_INFO, Types.REAL);
+    m.put(DOUBLE_TYPE_INFO, Types.DOUBLE);
+    m.put(SqlTimeTypeInfo.DATE, Types.DATE);
+    m.put(SqlTimeTypeInfo.TIME, Types.TIME);
+    m.put(SqlTimeTypeInfo.TIMESTAMP, Types.TIMESTAMP);
+    m.put(LocalTimeTypeInfo.LOCAL_DATE, Types.DATE);
+    m.put(LocalTimeTypeInfo.LOCAL_TIME, Types.TIME);
+    m.put(LocalTimeTypeInfo.LOCAL_DATE_TIME, Types.TIMESTAMP);
+    m.put(BIG_DEC_TYPE_INFO, Types.DECIMAL);
+    m.put(BYTE_PRIMITIVE_ARRAY_TYPE_INFO, Types.BINARY);
+    TYPE_MAPPING = Collections.unmodifiableMap(m);
+  }
+
+  private static final Map<LogicalTypeRoot, Integer> LOGICAL_TYPE_MAPPING =
+      Collections.unmodifiableMap(
+          new HashMap<LogicalTypeRoot, Integer>() {
+            {
+              put(VARCHAR, Types.VARCHAR);
+              put(CHAR, Types.CHAR);
+              put(VARBINARY, Types.VARBINARY);
+              put(BOOLEAN, Types.BOOLEAN);
+              put(BINARY, Types.BINARY);
+              put(TINYINT, Types.TINYINT);
+              put(SMALLINT, Types.SMALLINT);
+              put(INTEGER, Types.INTEGER);
+              put(BIGINT, Types.BIGINT);
+              put(FLOAT, Types.REAL);
+              put(DOUBLE, Types.DOUBLE);
+              put(DATE, Types.DATE);
+              put(TIMESTAMP_WITHOUT_TIME_ZONE, Types.TIMESTAMP);
+              put(TIMESTAMP_WITH_TIME_ZONE, Types.TIMESTAMP_WITH_TIMEZONE);
+              put(TIME_WITHOUT_TIME_ZONE, Types.TIME);
+              put(DECIMAL, Types.DECIMAL);
+              put(ARRAY, Types.ARRAY);
+            }
+          });
+
+  private JdbcTypeUtil() {}
+
+  /** Drop this method once Python is not using JdbcOutputFormat. */
+  @Deprecated
+  public static int typeInformationToSqlType(TypeInformation<?> type) {
+    if (TYPE_MAPPING.containsKey(type)) {
+      return TYPE_MAPPING.get(type);
+    } else if (type instanceof ObjectArrayTypeInfo || type instanceof PrimitiveArrayTypeInfo) {
+      return Types.ARRAY;
+    } else {
+      throw new IllegalArgumentException("Unsupported type: " + type);
     }
+  }
 
-    private static final Map<LogicalTypeRoot, Integer> LOGICAL_TYPE_MAPPING =
-            Collections.unmodifiableMap(
-                    new HashMap<LogicalTypeRoot, Integer>() {
-                        {
-                            put(VARCHAR, Types.VARCHAR);
-                            put(CHAR, Types.CHAR);
-                            put(VARBINARY, Types.VARBINARY);
-                            put(BOOLEAN, Types.BOOLEAN);
-                            put(BINARY, Types.BINARY);
-                            put(TINYINT, Types.TINYINT);
-                            put(SMALLINT, Types.SMALLINT);
-                            put(INTEGER, Types.INTEGER);
-                            put(BIGINT, Types.BIGINT);
-                            put(FLOAT, Types.REAL);
-                            put(DOUBLE, Types.DOUBLE);
-                            put(DATE, Types.DATE);
-                            put(TIMESTAMP_WITHOUT_TIME_ZONE, Types.TIMESTAMP);
-                            put(TIMESTAMP_WITH_TIME_ZONE, Types.TIMESTAMP_WITH_TIMEZONE);
-                            put(TIME_WITHOUT_TIME_ZONE, Types.TIME);
-                            put(DECIMAL, Types.DECIMAL);
-                            put(ARRAY, Types.ARRAY);
-                        }
-                    });
-
-    private JdbcTypeUtil() {}
-
-    /** Drop this method once Python is not using JdbcOutputFormat. */
-    @Deprecated
-    public static int typeInformationToSqlType(TypeInformation<?> type) {
-        if (TYPE_MAPPING.containsKey(type)) {
-            return TYPE_MAPPING.get(type);
-        } else if (type instanceof ObjectArrayTypeInfo || type instanceof PrimitiveArrayTypeInfo) {
-            return Types.ARRAY;
-        } else {
-            throw new IllegalArgumentException("Unsupported type: " + type);
-        }
+  public static int logicalTypeToSqlType(LogicalTypeRoot typeRoot) {
+    if (LOGICAL_TYPE_MAPPING.containsKey(typeRoot)) {
+      return LOGICAL_TYPE_MAPPING.get(typeRoot);
+    } else {
+      throw new IllegalArgumentException("Unsupported typeRoot: " + typeRoot);
     }
-
-    public static int logicalTypeToSqlType(LogicalTypeRoot typeRoot) {
-        if (LOGICAL_TYPE_MAPPING.containsKey(typeRoot)) {
-            return LOGICAL_TYPE_MAPPING.get(typeRoot);
-        } else {
-            throw new IllegalArgumentException("Unsupported typeRoot: " + typeRoot);
-        }
-    }
+  }
 }

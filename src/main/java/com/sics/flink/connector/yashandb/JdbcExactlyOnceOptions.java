@@ -17,11 +17,10 @@
 
 package com.sics.flink.connector.yashandb;
 
-import org.apache.flink.annotation.PublicEvolving;
-import org.apache.flink.util.Preconditions;
-
 import java.io.Serializable;
 import java.util.Optional;
+import org.apache.flink.annotation.PublicEvolving;
+import org.apache.flink.util.Preconditions;
 
 /**
  * JDBC exactly once sink options.
@@ -50,131 +49,130 @@ import java.util.Optional;
 @PublicEvolving
 public class JdbcExactlyOnceOptions implements Serializable {
 
-    private static final boolean DEFAULT_RECOVERED_AND_ROLLBACK = true;
-    private static final int DEFAULT_MAX_COMMIT_ATTEMPTS = 3;
-    private static final boolean DEFAULT_ALLOW_OUT_OF_ORDER_COMMITS = false;
-    public static final boolean DEFAULT_TRANSACTION_PER_CONNECTION = false;
+  private static final boolean DEFAULT_RECOVERED_AND_ROLLBACK = true;
+  private static final int DEFAULT_MAX_COMMIT_ATTEMPTS = 3;
+  private static final boolean DEFAULT_ALLOW_OUT_OF_ORDER_COMMITS = false;
+  public static final boolean DEFAULT_TRANSACTION_PER_CONNECTION = false;
 
-    private final boolean discoverAndRollbackOnRecovery;
-    private final int maxCommitAttempts;
-    private final boolean allowOutOfOrderCommits;
-    private final Integer timeoutSec;
-    private final boolean transactionPerConnection;
+  private final boolean discoverAndRollbackOnRecovery;
+  private final int maxCommitAttempts;
+  private final boolean allowOutOfOrderCommits;
+  private final Integer timeoutSec;
+  private final boolean transactionPerConnection;
 
-    private JdbcExactlyOnceOptions(
-            boolean discoverAndRollbackOnRecovery,
-            int maxCommitAttempts,
-            boolean allowOutOfOrderCommits,
-            Optional<Integer> timeoutSec,
-            boolean transactionPerConnection) {
-        this.discoverAndRollbackOnRecovery = discoverAndRollbackOnRecovery;
-        this.maxCommitAttempts = maxCommitAttempts;
-        this.allowOutOfOrderCommits = allowOutOfOrderCommits;
-        this.timeoutSec = timeoutSec.orElse(null);
-        this.transactionPerConnection = transactionPerConnection;
-        Preconditions.checkArgument(this.maxCommitAttempts > 0, "maxCommitAttempts should be > 0");
+  private JdbcExactlyOnceOptions(
+      boolean discoverAndRollbackOnRecovery,
+      int maxCommitAttempts,
+      boolean allowOutOfOrderCommits,
+      Optional<Integer> timeoutSec,
+      boolean transactionPerConnection) {
+    this.discoverAndRollbackOnRecovery = discoverAndRollbackOnRecovery;
+    this.maxCommitAttempts = maxCommitAttempts;
+    this.allowOutOfOrderCommits = allowOutOfOrderCommits;
+    this.timeoutSec = timeoutSec.orElse(null);
+    this.transactionPerConnection = transactionPerConnection;
+    Preconditions.checkArgument(this.maxCommitAttempts > 0, "maxCommitAttempts should be > 0");
+  }
+
+  public static JdbcExactlyOnceOptions defaults() {
+    return builder().build();
+  }
+
+  public boolean isDiscoverAndRollbackOnRecovery() {
+    return discoverAndRollbackOnRecovery;
+  }
+
+  public boolean isAllowOutOfOrderCommits() {
+    return allowOutOfOrderCommits;
+  }
+
+  public int getMaxCommitAttempts() {
+    return maxCommitAttempts;
+  }
+
+  public Integer getTimeoutSec() {
+    return timeoutSec;
+  }
+
+  public boolean isTransactionPerConnection() {
+    return transactionPerConnection;
+  }
+
+  public static JDBCExactlyOnceOptionsBuilder builder() {
+    return new JDBCExactlyOnceOptionsBuilder();
+  }
+
+  /** JDBCExactlyOnceOptionsBuilder. */
+  @PublicEvolving
+  public static class JDBCExactlyOnceOptionsBuilder {
+    private boolean recoveredAndRollback = DEFAULT_RECOVERED_AND_ROLLBACK;
+    private int maxCommitAttempts = DEFAULT_MAX_COMMIT_ATTEMPTS;
+    private boolean allowOutOfOrderCommits = DEFAULT_ALLOW_OUT_OF_ORDER_COMMITS;
+    private Optional<Integer> timeoutSec = Optional.empty();
+    private boolean transactionPerConnection = DEFAULT_TRANSACTION_PER_CONNECTION;
+
+    /**
+     * Toggle discovery and rollback of prepared transactions upon recovery to prevent new
+     * transactions from being blocked by the older ones. Each subtask rollbacks its own
+     * transaction. This flag must be disabled when rescaling to prevent data loss.
+     */
+    public JDBCExactlyOnceOptionsBuilder withRecoveredAndRollback(boolean recoveredAndRollback) {
+      this.recoveredAndRollback = recoveredAndRollback;
+      return this;
     }
 
-    public static JdbcExactlyOnceOptions defaults() {
-        return builder().build();
+    /**
+     * Set the number of attempt to commit a transaction (takes effect only if transient failure
+     * happens).
+     */
+    public JDBCExactlyOnceOptionsBuilder withMaxCommitAttempts(int maxCommitAttempts) {
+      this.maxCommitAttempts = maxCommitAttempts;
+      return this;
     }
 
-    public boolean isDiscoverAndRollbackOnRecovery() {
-        return discoverAndRollbackOnRecovery;
+    /**
+     * Set whether transactions may be committed out-of-order in case of retries and this option is
+     * enabled.
+     */
+    public JDBCExactlyOnceOptionsBuilder withAllowOutOfOrderCommits(
+        boolean allowOutOfOrderCommits) {
+      this.allowOutOfOrderCommits = allowOutOfOrderCommits;
+      return this;
     }
 
-    public boolean isAllowOutOfOrderCommits() {
-        return allowOutOfOrderCommits;
+    /** Set transaction timeout in seconds (vendor-specific). */
+    public JDBCExactlyOnceOptionsBuilder withTimeoutSec(Optional<Integer> timeoutSec) {
+      this.timeoutSec = timeoutSec;
+      return this;
     }
 
-    public int getMaxCommitAttempts() {
-        return maxCommitAttempts;
+    /**
+     * Set whether the same connection can be used for multiple XA transactions. A transaction is
+     * prepared each time a checkpoint is performed; it is committed once the checkpoint is
+     * confirmed. There can be multiple un-confirmed checkpoints and therefore multiple prepared
+     * transactions.
+     *
+     * <p>Some databases support this natively (e.g. Oracle); while others only allow a single XA
+     * transaction per connection (e.g. MySQL, PostgreSQL).
+     *
+     * <p>If enabled, each transaction uses a separate connection from a pool. The database limit of
+     * open connections might need to be adjusted.
+     *
+     * <p>Disabled by default.
+     */
+    public JDBCExactlyOnceOptionsBuilder withTransactionPerConnection(
+        boolean transactionPerConnection) {
+      this.transactionPerConnection = transactionPerConnection;
+      return this;
     }
 
-    public Integer getTimeoutSec() {
-        return timeoutSec;
+    public JdbcExactlyOnceOptions build() {
+      return new JdbcExactlyOnceOptions(
+          recoveredAndRollback,
+          maxCommitAttempts,
+          allowOutOfOrderCommits,
+          timeoutSec,
+          transactionPerConnection);
     }
-
-    public boolean isTransactionPerConnection() {
-        return transactionPerConnection;
-    }
-
-    public static JDBCExactlyOnceOptionsBuilder builder() {
-        return new JDBCExactlyOnceOptionsBuilder();
-    }
-
-    /** JDBCExactlyOnceOptionsBuilder. */
-    @PublicEvolving
-    public static class JDBCExactlyOnceOptionsBuilder {
-        private boolean recoveredAndRollback = DEFAULT_RECOVERED_AND_ROLLBACK;
-        private int maxCommitAttempts = DEFAULT_MAX_COMMIT_ATTEMPTS;
-        private boolean allowOutOfOrderCommits = DEFAULT_ALLOW_OUT_OF_ORDER_COMMITS;
-        private Optional<Integer> timeoutSec = Optional.empty();
-        private boolean transactionPerConnection = DEFAULT_TRANSACTION_PER_CONNECTION;
-
-        /**
-         * Toggle discovery and rollback of prepared transactions upon recovery to prevent new
-         * transactions from being blocked by the older ones. Each subtask rollbacks its own
-         * transaction. This flag must be disabled when rescaling to prevent data loss.
-         */
-        public JDBCExactlyOnceOptionsBuilder withRecoveredAndRollback(
-                boolean recoveredAndRollback) {
-            this.recoveredAndRollback = recoveredAndRollback;
-            return this;
-        }
-
-        /**
-         * Set the number of attempt to commit a transaction (takes effect only if transient failure
-         * happens).
-         */
-        public JDBCExactlyOnceOptionsBuilder withMaxCommitAttempts(int maxCommitAttempts) {
-            this.maxCommitAttempts = maxCommitAttempts;
-            return this;
-        }
-
-        /**
-         * Set whether transactions may be committed out-of-order in case of retries and this option
-         * is enabled.
-         */
-        public JDBCExactlyOnceOptionsBuilder withAllowOutOfOrderCommits(
-                boolean allowOutOfOrderCommits) {
-            this.allowOutOfOrderCommits = allowOutOfOrderCommits;
-            return this;
-        }
-
-        /** Set transaction timeout in seconds (vendor-specific). */
-        public JDBCExactlyOnceOptionsBuilder withTimeoutSec(Optional<Integer> timeoutSec) {
-            this.timeoutSec = timeoutSec;
-            return this;
-        }
-
-        /**
-         * Set whether the same connection can be used for multiple XA transactions. A transaction
-         * is prepared each time a checkpoint is performed; it is committed once the checkpoint is
-         * confirmed. There can be multiple un-confirmed checkpoints and therefore multiple prepared
-         * transactions.
-         *
-         * <p>Some databases support this natively (e.g. Oracle); while others only allow a single
-         * XA transaction per connection (e.g. MySQL, PostgreSQL).
-         *
-         * <p>If enabled, each transaction uses a separate connection from a pool. The database
-         * limit of open connections might need to be adjusted.
-         *
-         * <p>Disabled by default.
-         */
-        public JDBCExactlyOnceOptionsBuilder withTransactionPerConnection(
-                boolean transactionPerConnection) {
-            this.transactionPerConnection = transactionPerConnection;
-            return this;
-        }
-
-        public JdbcExactlyOnceOptions build() {
-            return new JdbcExactlyOnceOptions(
-                    recoveredAndRollback,
-                    maxCommitAttempts,
-                    allowOutOfOrderCommits,
-                    timeoutSec,
-                    transactionPerConnection);
-        }
-    }
+  }
 }

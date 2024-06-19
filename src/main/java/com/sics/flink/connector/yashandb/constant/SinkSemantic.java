@@ -14,33 +14,32 @@
 
 package com.sics.flink.connector.yashandb.constant;
 
-import org.apache.flink.annotation.Internal;
-
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.apache.flink.annotation.Internal;
 
 /** Sink semantic Enum. */
 @Internal
 public enum SinkSemantic {
-    EXACTLY_ONCE("exactly-once"),
-    AT_LEAST_ONCE("at-least-once");
+  EXACTLY_ONCE("exactly-once"),
+  AT_LEAST_ONCE("at-least-once");
 
-    private final String name;
+  private final String name;
 
-    private SinkSemantic(String name) {
-        this.name = name;
-    }
+  private SinkSemantic(String name) {
+    this.name = name;
+  }
 
-    public String getName() {
-        return name;
-    }
+  public String getName() {
+    return name;
+  }
 
-    public static SinkSemantic fromName(String n) {
-        List<SinkSemantic> rs =
-                Arrays.stream(SinkSemantic.values())
-                        .filter(v -> v.getName().equals(n))
-                        .collect(Collectors.toList());
-        return rs.isEmpty() ? null : rs.get(0);
-    }
+  public static SinkSemantic fromName(String n) {
+    List<SinkSemantic> rs =
+        Arrays.stream(SinkSemantic.values())
+            .filter(v -> v.getName().equals(n))
+            .collect(Collectors.toList());
+    return rs.isEmpty() ? null : rs.get(0);
+  }
 }

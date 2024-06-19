@@ -19,12 +19,11 @@
 package com.sics.flink.connector.yashandb.converter;
 
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
-import org.apache.flink.annotation.PublicEvolving;
-import org.apache.flink.table.data.RowData;
-
 import java.io.Serializable;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import org.apache.flink.annotation.PublicEvolving;
+import org.apache.flink.table.data.RowData;
 
 /**
  * Converter that is responsible to convert between JDBC object and Flink SQL internal data
@@ -33,20 +32,20 @@ import java.sql.SQLException;
 @PublicEvolving
 public interface JdbcRowConverter extends Serializable {
 
-    /**
-     * Convert data retrieved from {@link ResultSet} to internal {@link RowData}.
-     *
-     * @param resultSet ResultSet from JDBC
-     */
-    RowData toInternal(ResultSet resultSet) throws SQLException;
+  /**
+   * Convert data retrieved from {@link ResultSet} to internal {@link RowData}.
+   *
+   * @param resultSet ResultSet from JDBC
+   */
+  RowData toInternal(ResultSet resultSet) throws SQLException;
 
-    /**
-     * Convert data retrieved from Flink internal RowData to JDBC Object.
-     *
-     * @param rowData The given internal {@link RowData}.
-     * @param statement The statement to be filled.
-     * @return The filled statement.
-     */
-    FieldNamedPreparedStatement toExternal(RowData rowData, FieldNamedPreparedStatement statement)
-            throws SQLException;
+  /**
+   * Convert data retrieved from Flink internal RowData to JDBC Object.
+   *
+   * @param rowData The given internal {@link RowData}.
+   * @param statement The statement to be filled.
+   * @return The filled statement.
+   */
+  FieldNamedPreparedStatement toExternal(RowData rowData, FieldNamedPreparedStatement statement)
+      throws SQLException;
 }

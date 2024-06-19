@@ -18,41 +18,40 @@
 
 package com.sics.flink.connector.yashandb.table;
 
+import java.io.Serializable;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.flink.annotation.Experimental;
-
-import java.io.Serializable;
 
 /** A data class that model parameterized sql predicate. */
 @Experimental
 public class ParameterizedPredicate {
-    private String predicate;
-    private Serializable[] parameters;
+  private String predicate;
+  private Serializable[] parameters;
 
-    public ParameterizedPredicate(String predicate) {
-        this.predicate = predicate;
-        this.parameters = new Serializable[0];
-    }
+  public ParameterizedPredicate(String predicate) {
+    this.predicate = predicate;
+    this.parameters = new Serializable[0];
+  }
 
-    public Serializable[] getParameters() {
-        return parameters;
-    }
+  public Serializable[] getParameters() {
+    return parameters;
+  }
 
-    public void setParameters(Serializable[] parameters) {
-        this.parameters = parameters;
-    }
+  public void setParameters(Serializable[] parameters) {
+    this.parameters = parameters;
+  }
 
-    public String getPredicate() {
-        return predicate;
-    }
+  public String getPredicate() {
+    return predicate;
+  }
 
-    public void setPredicate(String predicate) {
-        this.predicate = predicate;
-    }
+  public void setPredicate(String predicate) {
+    this.predicate = predicate;
+  }
 
-    public ParameterizedPredicate combine(String operator, ParameterizedPredicate that) {
-        this.predicate = String.format("(%s %s %s)", this.predicate, operator, that.predicate);
-        this.parameters = ArrayUtils.addAll(this.parameters, that.parameters);
-        return this;
-    }
+  public ParameterizedPredicate combine(String operator, ParameterizedPredicate that) {
+    this.predicate = String.format("(%s %s %s)", this.predicate, operator, that.predicate);
+    this.parameters = ArrayUtils.addAll(this.parameters, that.parameters);
+    return this;
+  }
 }

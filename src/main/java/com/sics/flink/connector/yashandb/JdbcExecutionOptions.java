@@ -18,107 +18,105 @@
 package com.sics.flink.connector.yashandb;
 
 import com.sics.flink.connector.yashandb.constant.SinkSemantic;
-import org.apache.flink.annotation.PublicEvolving;
-import org.apache.flink.util.Preconditions;
-
 import java.io.Serializable;
 import java.util.Objects;
+import org.apache.flink.annotation.PublicEvolving;
+import org.apache.flink.util.Preconditions;
 
 /** JDBC sink batch options. */
 @PublicEvolving
 public class JdbcExecutionOptions implements Serializable {
-    public static final int DEFAULT_MAX_RETRY_TIMES = 3;
-    private static final int DEFAULT_INTERVAL_MILLIS = 0;
-    public static final int DEFAULT_SIZE = 5000;
+  public static final int DEFAULT_MAX_RETRY_TIMES = 3;
+  private static final int DEFAULT_INTERVAL_MILLIS = 0;
+  public static final int DEFAULT_SIZE = 5000;
 
-    private final long batchIntervalMs;
-    private final int batchSize;
-    private final int maxRetries;
-    private final SinkSemantic sinkSemantic;
+  private final long batchIntervalMs;
+  private final int batchSize;
+  private final int maxRetries;
+  private final SinkSemantic sinkSemantic;
 
-    private JdbcExecutionOptions(
-            long batchIntervalMs, int batchSize, int maxRetries, SinkSemantic sinkSemantic) {
-        Preconditions.checkArgument(maxRetries >= 0);
-        this.batchIntervalMs = batchIntervalMs;
-        this.batchSize = batchSize;
-        this.maxRetries = maxRetries;
-        this.sinkSemantic = sinkSemantic;
+  private JdbcExecutionOptions(
+      long batchIntervalMs, int batchSize, int maxRetries, SinkSemantic sinkSemantic) {
+    Preconditions.checkArgument(maxRetries >= 0);
+    this.batchIntervalMs = batchIntervalMs;
+    this.batchSize = batchSize;
+    this.maxRetries = maxRetries;
+    this.sinkSemantic = sinkSemantic;
+  }
+
+  public long getBatchIntervalMs() {
+    return batchIntervalMs;
+  }
+
+  public int getBatchSize() {
+    return batchSize;
+  }
+
+  public int getMaxRetries() {
+    return maxRetries;
+  }
+
+  public SinkSemantic getSinkSemantic() {
+    return sinkSemantic;
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) {
+      return true;
+    }
+    if (o == null || getClass() != o.getClass()) {
+      return false;
+    }
+    JdbcExecutionOptions that = (JdbcExecutionOptions) o;
+    return batchIntervalMs == that.batchIntervalMs
+        && batchSize == that.batchSize
+        && maxRetries == that.maxRetries;
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(batchIntervalMs, batchSize, maxRetries);
+  }
+
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  public static JdbcExecutionOptions defaults() {
+    return builder().build();
+  }
+
+  /** Builder for {@link JdbcExecutionOptions}. */
+  @PublicEvolving
+  public static final class Builder {
+    private long intervalMs = DEFAULT_INTERVAL_MILLIS;
+    private int size = DEFAULT_SIZE;
+    private int maxRetries = DEFAULT_MAX_RETRY_TIMES;
+    private SinkSemantic sinkSemantic = SinkSemantic.AT_LEAST_ONCE;
+
+    public Builder withBatchSize(int size) {
+      this.size = size;
+      return this;
     }
 
-    public long getBatchIntervalMs() {
-        return batchIntervalMs;
+    public Builder withBatchIntervalMs(long intervalMs) {
+      this.intervalMs = intervalMs;
+      return this;
     }
 
-    public int getBatchSize() {
-        return batchSize;
+    public Builder withMaxRetries(int maxRetries) {
+      this.maxRetries = maxRetries;
+      return this;
     }
 
-    public int getMaxRetries() {
-        return maxRetries;
+    public Builder withSinkSemantic(SinkSemantic sinkSemantic) {
+      this.sinkSemantic = sinkSemantic;
+      return this;
     }
 
-    public SinkSemantic getSinkSemantic() {
-        return sinkSemantic;
+    public JdbcExecutionOptions build() {
+      return new JdbcExecutionOptions(intervalMs, size, maxRetries, sinkSemantic);
     }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) {
-            return true;
-        }
-        if (o == null || getClass() != o.getClass()) {
-            return false;
-        }
-        JdbcExecutionOptions that = (JdbcExecutionOptions) o;
-        return batchIntervalMs == that.batchIntervalMs
-                && batchSize == that.batchSize
-                && maxRetries == that.maxRetries;
-    }
-
-    @Override
-    public int hashCode() {
-        return Objects.hash(batchIntervalMs, batchSize, maxRetries);
-    }
-
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    public static JdbcExecutionOptions defaults() {
-        return builder().build();
-    }
-
-    /** Builder for {@link JdbcExecutionOptions}. */
-    @PublicEvolving
-    public static final class Builder {
-        private long intervalMs = DEFAULT_INTERVAL_MILLIS;
-        private int size = DEFAULT_SIZE;
-        private int maxRetries = DEFAULT_MAX_RETRY_TIMES;
-        private SinkSemantic sinkSemantic = SinkSemantic.AT_LEAST_ONCE;
-
-        public Builder withBatchSize(int size) {
-            this.size = size;
-            return this;
-        }
-
-        public Builder withBatchIntervalMs(long intervalMs) {
-            this.intervalMs = intervalMs;
-            return this;
-        }
-
-        public Builder withMaxRetries(int maxRetries) {
-            this.maxRetries = maxRetries;
-            return this;
-        }
-
-
-        public Builder withSinkSemantic(SinkSemantic sinkSemantic) {
-            this.sinkSemantic = sinkSemantic;
-            return this;
-        }
-
-        public JdbcExecutionOptions build() {
-            return new JdbcExecutionOptions(intervalMs, size, maxRetries, sinkSemantic);
-        }
-    }
+  }
 }

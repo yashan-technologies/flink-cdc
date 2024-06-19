@@ -17,59 +17,57 @@
 
 package com.sics.flink.connector.yashandb.xa;
 
-import org.apache.flink.annotation.Internal;
+import static java.util.Collections.unmodifiableCollection;
 
-import javax.annotation.concurrent.ThreadSafe;
-import javax.transaction.xa.Xid;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-
-import static java.util.Collections.unmodifiableCollection;
+import javax.annotation.concurrent.ThreadSafe;
+import javax.transaction.xa.Xid;
+import org.apache.flink.annotation.Internal;
 
 /** Thread-safe (assuming immutable {@link Xid} implementation). */
 @ThreadSafe
 @Internal
 class JdbcXaSinkFunctionState {
-    private final Collection<CheckpointAndXid> prepared;
-    private final Collection<Xid> hanging;
+  private final Collection<CheckpointAndXid> prepared;
+  private final Collection<Xid> hanging;
 
-    static JdbcXaSinkFunctionState empty() {
-        return new JdbcXaSinkFunctionState(Collections.emptyList(), Collections.emptyList());
-    }
+  static JdbcXaSinkFunctionState empty() {
+    return new JdbcXaSinkFunctionState(Collections.emptyList(), Collections.emptyList());
+  }
 
-    static JdbcXaSinkFunctionState of(
-            Collection<CheckpointAndXid> prepared, Collection<Xid> hanging) {
-        return new JdbcXaSinkFunctionState(
-                unmodifiableCollection(new ArrayList<>(prepared)),
-                unmodifiableCollection(new ArrayList<>(hanging)));
-    }
+  static JdbcXaSinkFunctionState of(
+      Collection<CheckpointAndXid> prepared, Collection<Xid> hanging) {
+    return new JdbcXaSinkFunctionState(
+        unmodifiableCollection(new ArrayList<>(prepared)),
+        unmodifiableCollection(new ArrayList<>(hanging)));
+  }
 
-    private JdbcXaSinkFunctionState(
-            Collection<CheckpointAndXid> prepared, Collection<Xid> hanging) {
-        this.prepared = prepared;
-        this.hanging = hanging;
-    }
+  private JdbcXaSinkFunctionState(Collection<CheckpointAndXid> prepared, Collection<Xid> hanging) {
+    this.prepared = prepared;
+    this.hanging = hanging;
+  }
 
-    /**
-     * @return immutable collection of prepared XA transactions to {@link
-     *     javax.transaction.xa.XAResource#commit commit}.
-     */
-    public Collection<CheckpointAndXid> getPrepared() {
-        return prepared;
-    }
+  /**
+   * @return immutable collection of prepared XA transactions to {@link
+   *     javax.transaction.xa.XAResource#commit commit}.
+   */
+  public Collection<CheckpointAndXid> getPrepared() {
+    return prepared;
+  }
 
-    /**
-     * @return immutable collection of XA transactions to {@link
-     *     javax.transaction.xa.XAResource#rollback rollback} (if they were prepared) or {@link
-     *     javax.transaction.xa.XAResource#end end} (if they were only started).
-     */
-    Collection<Xid> getHanging() {
-        return hanging;
-    }
+  /**
+   * @return immutable collection of XA transactions to {@link
+   *     javax.transaction.xa.XAResource#rollback rollback} (if they were prepared) or {@link
+   *     javax.transaction.xa.XAResource#end end} (if they were only started).
+   */
+  Collection<Xid> getHanging() {
+    return hanging;
+  }
 
-    @Override
-    public String toString() {
-        return "prepared=" + prepared + ", hanging=" + hanging;
-    }
+  @Override
+  public String toString() {
+    return "prepared=" + prepared + ", hanging=" + hanging;
+  }
 }

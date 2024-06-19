@@ -20,15 +20,14 @@ package com.sics.flink.connector.yashandb.internal.executor;
 
 import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
 import com.yashandb.jdbc.YasStatement;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Function;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A {@link JdbcBatchStatementExecutor} that extracts SQL keys from the supplied stream elements and
@@ -36,71 +35,70 @@ import java.util.function.Function;
  */
 class KeyedBatchStatementExecutor<T, K> implements JdbcBatchStatementExecutor<T> {
 
-    private static final Logger LOG = LoggerFactory.getLogger(KeyedBatchStatementExecutor.class);
+  private static final Logger LOG = LoggerFactory.getLogger(KeyedBatchStatementExecutor.class);
 
-    private final String sql;
-    private final JdbcStatementBuilder<K> parameterSetter;
-    private final Function<T, K> keyExtractor;
-    private final Set<K> batch;
+  private final String sql;
+  private final JdbcStatementBuilder<K> parameterSetter;
+  private final Function<T, K> keyExtractor;
+  private final Set<K> batch;
 
-    private transient PreparedStatement st;
+  private transient PreparedStatement st;
 
-    /**
-     * Keep in mind object reuse: if it's on then key extractor may be required to return new
-     * object.
-     */
-    KeyedBatchStatementExecutor(
-            String sql, Function<T, K> keyExtractor, JdbcStatementBuilder<K> statementBuilder) {
-        this.parameterSetter = statementBuilder;
-        this.keyExtractor = keyExtractor;
-        this.sql = sql;
-        this.batch = new HashSet<>();
+  /**
+   * Keep in mind object reuse: if it's on then key extractor may be required to return new object.
+   */
+  KeyedBatchStatementExecutor(
+      String sql, Function<T, K> keyExtractor, JdbcStatementBuilder<K> statementBuilder) {
+    this.parameterSetter = statementBuilder;
+    this.keyExtractor = keyExtractor;
+    this.sql = sql;
+    this.batch = new HashSet<>();
+  }
+
+  @Override
+  public void prepareStatements(Connection connection) throws SQLException {
+    st = connection.prepareStatement(sql);
+  }
+
+  @Override
+  public void addToBatch(T record) {
+    batch.add(keyExtractor.apply(record));
+  }
+
+  @Override
+  public void executeBatch() throws SQLException {
+    if (!batch.isEmpty()) {
+      for (K entry : batch) {
+        parameterSetter.accept(st, entry);
+        st.addBatch();
+      }
+      st.executeBatch();
+      dealWithFailedRecord(batch.size());
+      batch.clear();
     }
+  }
 
-    @Override
-    public void prepareStatements(Connection connection) throws SQLException {
-        st = connection.prepareStatement(sql);
+  private void dealWithFailedRecord(int bufferSize) {
+    String msg;
+    for (int i = 0; i < bufferSize; i++) {
+      if ((msg = ((YasStatement) st).getBatchError(i)) != null) {
+        LOG.info("batch error: {}", msg);
+        RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
+        throw runtimeException;
+      }
     }
+  }
 
-    @Override
-    public void addToBatch(T record) {
-        batch.add(keyExtractor.apply(record));
+  @Override
+  public void closeStatements() throws SQLException {
+    if (st != null) {
+      st.close();
+      st = null;
     }
+  }
 
-    @Override
-    public void executeBatch() throws SQLException {
-        if (!batch.isEmpty()) {
-            for (K entry : batch) {
-                parameterSetter.accept(st, entry);
-                st.addBatch();
-            }
-            st.executeBatch();
-            dealWithFailedRecord(batch.size());
-            batch.clear();
-        }
-    }
-
-    private void dealWithFailedRecord(int bufferSize) {
-        String msg;
-        for (int i = 0; i < bufferSize; i++) {
-            if ((msg = ((YasStatement) st).getBatchError(i)) != null) {
-                LOG.info("batch error: {}",msg);
-                RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
-                throw runtimeException;
-            }
-        }
-    }
-
-    @Override
-    public void closeStatements() throws SQLException {
-        if (st != null) {
-            st.close();
-            st = null;
-        }
-    }
-
-    @Override
-    public long getBufferSize() {
-        return batch.size();
-    }
+  @Override
+  public long getBufferSize() {
+    return batch.size();
+  }
 }

@@ -17,31 +17,31 @@
 
 package com.sics.flink.connector.yashandb.internal.options;
 
-import javax.annotation.Nullable;
 import java.io.Serializable;
+import javax.annotation.Nullable;
 
 /** Jdbc query type options. */
 abstract class JdbcTypedQueryOptions implements Serializable {
 
-    @Nullable private final int[] fieldTypes;
+  @Nullable private final int[] fieldTypes;
 
-    JdbcTypedQueryOptions(int[] fieldTypes) {
-        this.fieldTypes = fieldTypes;
+  JdbcTypedQueryOptions(int[] fieldTypes) {
+    this.fieldTypes = fieldTypes;
+  }
+
+  public int[] getFieldTypes() {
+    return fieldTypes;
+  }
+
+  public abstract static class JdbcUpdateQueryOptionsBuilder<
+      T extends JdbcUpdateQueryOptionsBuilder<T>> {
+    int[] fieldTypes;
+
+    protected abstract T self();
+
+    public T withFieldTypes(int[] fieldTypes) {
+      this.fieldTypes = fieldTypes;
+      return self();
     }
-
-    public int[] getFieldTypes() {
-        return fieldTypes;
-    }
-
-    public abstract static class JdbcUpdateQueryOptionsBuilder<
-            T extends JdbcUpdateQueryOptionsBuilder<T>> {
-        int[] fieldTypes;
-
-        protected abstract T self();
-
-        public T withFieldTypes(int[] fieldTypes) {
-            this.fieldTypes = fieldTypes;
-            return self();
-        }
-    }
+  }
 }

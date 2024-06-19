@@ -18,6 +18,7 @@
 
 package com.sics.flink.connector.yashandb.internal.executor;
 
+import com.yashandb.jdbc.YasStatement;
 import org.apache.flink.api.java.tuple.Tuple2;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.types.RowKind;
@@ -25,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
@@ -37,7 +39,9 @@ import java.util.function.Function;
 public final class TableBufferReducedStatementExecutor
         implements JdbcBatchStatementExecutor<RowData> {
 
+    //    use TableSimpleStatementExecutor
     private final JdbcBatchStatementExecutor<RowData> upsertExecutor;
+    // use TableSimpleStatementExecutor
     private final JdbcBatchStatementExecutor<RowData> deleteExecutor;
     private final Function<RowData, RowData> keyExtractor;
     private final Function<RowData, RowData> valueTransform;
@@ -96,11 +100,15 @@ public final class TableBufferReducedStatementExecutor
     public void executeBatch() throws SQLException {
         long start = System.currentTimeMillis();
         LOG.info("start add batch, batch size: {}, batch time: {}", reduceBuffer.size(), start);
+        int upsertSize = 0;
+        int deleteSize = 0;
         for (Map.Entry<RowData, Tuple2<Boolean, RowData>> entry : reduceBuffer.entrySet()) {
             if (entry.getValue().f0) {
+                upsertSize++;
                 upsertExecutor.addToBatch(entry.getValue().f1);
             } else {
                 // delete by key
+                deleteSize++;
                 deleteExecutor.addToBatch(entry.getKey());
             }
         }
@@ -110,13 +118,31 @@ public final class TableBufferReducedStatementExecutor
                 reduceBuffer.size(),
                 batchEnd - start);
         upsertExecutor.executeBatch();
+        if (upsertExecutor instanceof TableSimpleStatementExecutor){
+            dealWithFailedRecord(upsertSize, ((TableSimpleStatementExecutor) upsertExecutor).getPreparedStatement());
+        }
         deleteExecutor.executeBatch();
+        if (deleteExecutor instanceof TableSimpleStatementExecutor){
+            dealWithFailedRecord(deleteSize, ((TableSimpleStatementExecutor) deleteExecutor).getPreparedStatement());
+        }
         long excuteBatchEnd = System.currentTimeMillis();
         LOG.info(
                 "end execute , batch size: {}, consume time: {}",
                 reduceBuffer.size(),
                 excuteBatchEnd - batchEnd);
         reduceBuffer.clear();
+    }
+
+
+    private void dealWithFailedRecord(int bufferSize, PreparedStatement statement) {
+        String msg;
+        for (int i = 0; i < bufferSize; i++) {
+            if ((msg = ((YasStatement) statement).getBatchError(i)) != null) {
+                LOG.info("batch error: {}",msg);
+                RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
+                throw runtimeException;
+            }
+        }
     }
 
     @Override

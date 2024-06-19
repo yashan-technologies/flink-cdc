@@ -18,6 +18,7 @@
 package com.sics.flink.connector.yashandb.internal.executor;
 
 import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
+import com.yashandb.jdbc.YasStatement;
 import org.apache.flink.annotation.Internal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -102,15 +103,43 @@ public final class InsertOrUpdateJdbcExecutor<R, K, V> implements JdbcBatchState
             }
             updateStatement.executeBatch();
             insertStatement.executeBatch();
+            dealWithFailedRecord();
+            updateSize = 0;
+            insertSize = 0;
             batch.clear();
         }
     }
 
+    private int updateSize = 0;
+    private int insertSize = 0;
+
+    private void dealWithFailedRecord() {
+        String msg;
+        for (int i = 0; i < updateSize; i++) {
+            if ((msg = ((YasStatement) updateStatement).getBatchError(i)) != null) {
+                LOG.info("batch error: {}",msg);
+                RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
+                throw runtimeException;
+            }
+        }
+
+        for (int i = 0; i < insertSize; i++) {
+            if ((msg = ((YasStatement) updateStatement).getBatchError(i)) != null) {
+                LOG.info("batch error: {}",msg);
+                RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
+                throw runtimeException;
+            }
+        }
+    }
+
+
     private void processOneRowInBatch(K pk, V row) throws SQLException {
         if (exist(pk)) {
+            updateSize++;
             updateSetter.accept(updateStatement, row);
             updateStatement.addBatch();
         } else {
+            insertSize++;
             insertSetter.accept(insertStatement, row);
             insertStatement.addBatch();
         }

@@ -25,6 +25,7 @@ import com.sics.flink.connector.yashandb.statement.StatementFactory;
 import org.apache.flink.table.data.RowData;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 
 import static org.apache.flink.util.Preconditions.checkNotNull;
@@ -76,6 +77,10 @@ public final class TableSimpleStatementExecutor implements JdbcBatchStatementExe
             st.close();
             st = null;
         }
+    }
+
+    public PreparedStatement getPreparedStatement(){
+        return st.getPreparedStatement();
     }
 
     @Override

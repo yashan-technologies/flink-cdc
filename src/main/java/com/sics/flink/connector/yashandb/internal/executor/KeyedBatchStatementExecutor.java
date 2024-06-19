@@ -19,6 +19,7 @@
 package com.sics.flink.connector.yashandb.internal.executor;
 
 import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
+import com.yashandb.jdbc.YasStatement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -74,7 +75,19 @@ class KeyedBatchStatementExecutor<T, K> implements JdbcBatchStatementExecutor<T>
                 st.addBatch();
             }
             st.executeBatch();
+            dealWithFailedRecord(batch.size());
             batch.clear();
+        }
+    }
+
+    private void dealWithFailedRecord(int bufferSize) {
+        String msg;
+        for (int i = 0; i < bufferSize; i++) {
+            if ((msg = ((YasStatement) st).getBatchError(i)) != null) {
+                LOG.info("batch error: {}",msg);
+                RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
+                throw runtimeException;
+            }
         }
     }
 

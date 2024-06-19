@@ -18,6 +18,7 @@
 
 package com.sics.flink.connector.yashandb.internal.executor;
 
+import com.yashandb.jdbc.YasStatement;
 import org.apache.flink.table.data.RowData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

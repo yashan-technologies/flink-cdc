@@ -18,7 +18,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
-import org.apache.flink.shaded.guava30.com.google.common.primitives.Bytes;
+import org.apache.flink.shaded.guava31.com.google.common.primitives.Bytes;
 import org.apache.flink.table.data.ArrayData;
 import org.apache.flink.table.data.DecimalData;
 import org.apache.flink.table.data.GenericArrayData;

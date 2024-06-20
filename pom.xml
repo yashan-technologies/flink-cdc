@@ -26,7 +26,7 @@ under the License.
 
     <artifactId>flink-connector-yashandb</artifactId>
     <name>Flink : Connectors : YashanDB</name>
-    <version>3.1.2</version>
+    <version>${flink.version}_1.1.0</version>
     <packaging>jar</packaging>
 
     <repositories>
@@ -48,7 +48,7 @@ under the License.
         <postgres.version>42.5.1</postgres.version>
         <oracle.version>21.8.0.0</oracle.version>
         <byte-buddy.version>1.12.10</byte-buddy.version>
-        <flink.version>1.16.0</flink.version>
+        <flink.version>1.18.1</flink.version>
 
         <jackson-bom.version>2.13.4.20221013</jackson-bom.version>
         <junit4.version>4.13.2</junit4.version>
@@ -150,6 +150,36 @@ under the License.
             <version>${assertj.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-sql-connector-oracle-cdc</artifactId>
+            <version>3.1.1</version>
+            <scope>test</scope>
+        </dependency>
+<!--        <dependency>-->
+<!--            <groupId>com.ververica</groupId>-->
+<!--            <artifactId>flink-sql-connector-oracle-cdc</artifactId>-->
+<!--            <version>3.1.1</version>-->
+<!--            <scope>provided</scope>-->
+<!--        </dependency>-->
+        <dependency>
+            <groupId>com.oracle.ojdbc</groupId>
+            <artifactId>ojdbc8</artifactId>
+            <version>19.3.0.0</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.flink</groupId>
+            <artifactId>flink-connector-base</artifactId>
+            <version>${flink.version}</version>
+            <scope>test</scope>
+        </dependency>
+<!--        <dependency>-->
+<!--            <groupId>jdbc</groupId>-->
+<!--            <artifactId>test</artifactId>-->
+<!--            <version>2.1</version>-->
+<!--            			<scope>test</scope>-->
+<!--        </dependency>-->
     </dependencies>
 
     <dependencyManagement>

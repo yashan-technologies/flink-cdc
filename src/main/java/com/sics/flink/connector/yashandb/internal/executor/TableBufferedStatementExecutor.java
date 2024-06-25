@@ -18,6 +18,7 @@
 
 package com.sics.flink.connector.yashandb.internal.executor;
 
+import com.sics.flink.connector.yashandb.utils.StatementUtils;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -68,6 +69,10 @@ public final class TableBufferedStatementExecutor implements JdbcBatchStatementE
     long batchEnd = System.currentTimeMillis();
     LOG.info("end batch , batch size: {}, consume time: {}", buffer.size(), batchEnd - start);
     statementExecutor.executeBatch();
+    if (statementExecutor instanceof TableSimpleStatementExecutor) {
+      StatementUtils.dealWithFailedRecord(
+          buffer.size(), ((TableSimpleStatementExecutor) statementExecutor).getPreparedStatement());
+    }
     long executeBatchEnd = System.currentTimeMillis();
     LOG.info(
         "end execute , batch size: {}, consume time: {}",

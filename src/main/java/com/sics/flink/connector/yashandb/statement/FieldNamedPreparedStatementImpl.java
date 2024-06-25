@@ -370,6 +370,37 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
     return bitColumnIndex;
   }
 
+  private static @Nonnull List<Integer> getTypes(
+          Connection connection, String schemaName, String tableName, String[] fieldNames)
+          throws SQLException {
+    // 不是YashanDB Jdbc 就直接返回
+    if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
+      return new ArrayList<>();
+    }
+    if (tableName == null) {
+      return new ArrayList<>();
+    }
+    List<Integer> types = new ArrayList<>();
+    Map<String,Integer> colTypeMap = new HashMap<>();
+    try (ResultSet resultSet =
+                 connection.getMetaData().getColumns("", schemaName, tableName, null)) {
+      while (resultSet.next()) {
+        String columnName = resultSet.getString("COLUMN_NAME");
+        String typeName = resultSet.getString("TYPE_NAME");
+        if (Objects.equals(typeName, "BIT")) {
+          bitColumnName.add(columnName);
+        }
+      }
+    }
+    for (int i = 0; i < fieldNames.length; i++) {
+      String fieldName = fieldNames[i];
+      if (bitColumnName.contains(fieldName)) {
+        bitColumnIndex.add(i);
+      }
+    }
+    return bitColumnIndex;
+  }
+
   /**
    * Parses a sql with named parameters. The parameter-index mappings are put into the map, and the
    * parsed sql is returned.

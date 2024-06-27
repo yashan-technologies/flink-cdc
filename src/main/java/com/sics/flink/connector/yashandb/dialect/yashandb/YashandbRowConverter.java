@@ -7,6 +7,7 @@ import com.yashandb.jdbc.YasBlob;
 import com.yashandb.jdbc.YasClob;
 import com.yashandb.jdbc.YasConnection;
 import com.yashandb.jdbc.YasRowID;
+import com.yashandb.jdbc.YasTypes;
 import com.yashandb.json.YasonArray;
 import java.lang.reflect.Array;
 import java.math.BigDecimal;
@@ -42,6 +43,7 @@ public class YashandbRowConverter extends AbstractJdbcRowConverter {
 
   private static final long serialVersionUID = 1L;
   private Map<Integer, String> indexUDTTypeMap;
+  private Map<Integer, Integer> indexAndDataTypeMap;
 
   public YashandbRowConverter(RowType rowType) {
     super(rowType);
@@ -183,6 +185,17 @@ public class YashandbRowConverter extends AbstractJdbcRowConverter {
 
           statement.setArray(index, array);
         };
+      case BIGINT:
+        return (val, index, statement) -> {
+          Integer integer = indexAndDataTypeMap.get(index);
+          if (Objects.equals(integer, YasTypes.YM_INTERVAL)) {
+            statement.setString(index, DataUtils.longToIntervalYear(val.getLong(index)));
+          } else if (Objects.equals(integer, YasTypes.DS_INTERVAL)) {
+            statement.setString(index, DataUtils.longToIntervalDay(val.getLong(index)));
+          } else {
+            statement.setLong(index, val.getLong(index));
+          }
+        };
       case INTERVAL_YEAR_MONTH:
         return (val, index, statement) -> {
           statement.setString(index, DataUtils.longToIntervalYear(val.getLong(index)));
@@ -196,8 +209,10 @@ public class YashandbRowConverter extends AbstractJdbcRowConverter {
     }
   }
 
-  public void reCreateExternalConverter(Map<Integer, String> indexUDTTypeMap) {
+  public void reCreateExternalConverter(
+      Map<Integer, String> indexUDTTypeMap, Map<Integer, Integer> indexAndDataTypeMap) {
     this.indexUDTTypeMap = indexUDTTypeMap;
+    this.indexAndDataTypeMap = indexAndDataTypeMap;
     this.toInternalConverters = new JdbcDeserializationConverter[rowType.getFieldCount()];
     this.toExternalConverters = new JdbcSerializationConverter[rowType.getFieldCount()];
     for (int i = 0; i < rowType.getFieldCount(); i++) {

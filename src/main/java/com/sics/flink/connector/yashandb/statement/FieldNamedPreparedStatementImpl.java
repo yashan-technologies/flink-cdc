@@ -52,18 +52,25 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
   private final Set<Integer> bitColumnIndex;
   private final boolean isInvertBitTypeData;
   private final Map<Integer, String> indexUDTTypeMap;
+  private final Map<Integer, Integer> indexAndDataTypeMap;
 
   private FieldNamedPreparedStatementImpl(
       PreparedStatement statement,
       int[][] indexMapping,
       Set<Integer> bitColumnIndex,
       boolean isInvertBitTypeData,
-      Map<Integer, String> indexUDTTypeMap) {
+      Map<Integer, String> indexUDTTypeMap,
+      Map<Integer, Integer> indexAndDataTypeMap) {
     this.statement = statement;
     this.indexMapping = indexMapping;
     this.bitColumnIndex = bitColumnIndex;
     this.isInvertBitTypeData = isInvertBitTypeData;
     this.indexUDTTypeMap = indexUDTTypeMap;
+    this.indexAndDataTypeMap = indexAndDataTypeMap;
+  }
+
+  public Map<Integer, Integer> getIndexAndDataTypeMap() {
+    return indexAndDataTypeMap;
   }
 
   @Override
@@ -285,7 +292,8 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
         indexMapping,
         bitColumnIndex,
         isInvertBitTypeData,
-        getIndexUDTTypeMap(connection, schemaName, tableMame, fieldNames));
+        getIndexUDTTypeMap(connection, schemaName, tableMame, fieldNames),
+        getTypes(connection, schemaName, tableMame, fieldNames));
   }
 
   @Override
@@ -370,35 +378,35 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
     return bitColumnIndex;
   }
 
-  private static @Nonnull List<Integer> getTypes(
-          Connection connection, String schemaName, String tableName, String[] fieldNames)
-          throws SQLException {
+  private static @Nonnull Map<Integer, Integer> getTypes(
+      Connection connection, String schemaName, String tableName, String[] fieldNames)
+      throws SQLException {
     // 不是YashanDB Jdbc 就直接返回
     if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
-      return new ArrayList<>();
+      return new HashMap<>();
     }
     if (tableName == null) {
-      return new ArrayList<>();
+      return new HashMap<>();
     }
     List<Integer> types = new ArrayList<>();
-    Map<String,Integer> colTypeMap = new HashMap<>();
+    Map<String, Integer> colTypeMap = new HashMap<>();
     try (ResultSet resultSet =
-                 connection.getMetaData().getColumns("", schemaName, tableName, null)) {
+        connection.getMetaData().getColumns("", schemaName, tableName, null)) {
       while (resultSet.next()) {
         String columnName = resultSet.getString("COLUMN_NAME");
-        String typeName = resultSet.getString("TYPE_NAME");
-        if (Objects.equals(typeName, "BIT")) {
-          bitColumnName.add(columnName);
-        }
+        Integer dataType = resultSet.getInt("DATA_TYPE");
+        colTypeMap.put(columnName, dataType);
       }
     }
+
+    Map<Integer, Integer> indexAndColTypeMap = new HashMap<>();
     for (int i = 0; i < fieldNames.length; i++) {
       String fieldName = fieldNames[i];
-      if (bitColumnName.contains(fieldName)) {
-        bitColumnIndex.add(i);
+      if (colTypeMap.containsKey(fieldName)) {
+        indexAndColTypeMap.put(i, colTypeMap.get(fieldName));
       }
     }
-    return bitColumnIndex;
+    return indexAndColTypeMap;
   }
 
   /**

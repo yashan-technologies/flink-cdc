@@ -1,1 +1,0 @@
-drop table INTEGER_TYPES_TABLE;

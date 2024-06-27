@@ -98,7 +98,7 @@ public final class TableBufferReducedStatementExecutor
   @Override
   public void executeBatch() throws SQLException {
     long start = System.currentTimeMillis();
-    LOG.info("start add batch, batch size: {}, batch time: {}", reduceBuffer.size(), start);
+    LOG.debug("start add batch, batch size: {}, batch time: {}", reduceBuffer.size(), start);
     int upsertSize = 0;
     int deleteSize = 0;
     for (Map.Entry<RowData, Tuple2<Boolean, RowData>> entry : reduceBuffer.entrySet()) {
@@ -112,7 +112,8 @@ public final class TableBufferReducedStatementExecutor
       }
     }
     long batchEnd = System.currentTimeMillis();
-    LOG.info("end batch , batch size: {}, consume time: {}", reduceBuffer.size(), batchEnd - start);
+    LOG.debug(
+        "end batch , batch size: {}, consume time: {}", reduceBuffer.size(), batchEnd - start);
     upsertExecutor.executeBatch();
     if (upsertExecutor instanceof TableSimpleStatementExecutor) {
       dealWithFailedRecord(
@@ -124,7 +125,7 @@ public final class TableBufferReducedStatementExecutor
           deleteSize, ((TableSimpleStatementExecutor) deleteExecutor).getPreparedStatement());
     }
     long excuteBatchEnd = System.currentTimeMillis();
-    LOG.info(
+    LOG.debug(
         "end execute , batch size: {}, consume time: {}",
         reduceBuffer.size(),
         excuteBatchEnd - batchEnd);

@@ -12,6 +12,7 @@ public class Configuration {
   public static final String oraclePort;
   public static final String oraclePassword;
   public static final String oracleDbName;
+  public static final long threadSleep;
 
   public static final String oracleUrl;
 
@@ -27,5 +28,7 @@ public class Configuration {
     oracleDbName = application.getString("oracle.database-name");
     oracleUrl =
         String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbName);
+
+    threadSleep = Long.parseLong(application.getString("thread.sleep"));
   }
 }

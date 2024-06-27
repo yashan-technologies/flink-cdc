@@ -1,0 +1,59 @@
+package com.sics.flink.connector.yashandb.oracle2yashandb.oracle19;
+
+import com.sics.flink.connector.yashandb.config.Configuration;
+import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
+import java.io.IOException;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+
+public class TestDate extends Oracle2YashanDBBaseTest {
+
+  private final String selectCount = "select count(*) from TEST3";
+  private final int targetSum = 1;
+
+  @Before
+  public void before() throws SQLException, IOException, ClassNotFoundException {
+    Class.forName("com.yashandb.jdbc.Driver");
+    path =
+        this.getClass().getClassLoader().getResource("").getPath()
+            + "/oracle2yashandb/oracle19/date/";
+    sourceSql = path + "oracle.sql";
+    clearSourceSql = path + "clearOracle.sql";
+    sourceFlinkSql = path + "oracleflink.sql";
+    this.targetSql = path + "yashandb.sql";
+    this.clearTargetSql = path + "clearYashanDB.sql";
+    this.targetFlinkSql = path + "yashandbFlink.sql";
+    this.insertSql = "insert into Y_TEST3 select * from O_TEST3";
+    this.sourceConn =
+        DriverManager.getConnection(
+            Configuration.oracleUrl, Configuration.oracleUserName, Configuration.oraclePassword);
+    this.sourceStmt = sourceConn.createStatement();
+    this.targetConn =
+        DriverManager.getConnection(
+            Configuration.yashandbUrl,
+            Configuration.yashandbUsername,
+            Configuration.yashandbPassword);
+    this.targetStmt = targetConn.createStatement();
+
+    prePrepare(sourceStmt, sourceSql);
+    prePrepare(targetStmt, targetSql);
+    createThread();
+  }
+
+  @Test
+  public void test() throws Exception {
+    thread.start();
+    Thread.sleep(Configuration.threadSleep);
+    ResultSet resultSet = targetStmt.executeQuery(selectCount);
+    if (resultSet.next()) {
+      Integer sum = resultSet.getInt(1);
+      Assertions.assertEquals(targetSum, sum);
+    } else {
+      assert false;
+    }
+  }
+}

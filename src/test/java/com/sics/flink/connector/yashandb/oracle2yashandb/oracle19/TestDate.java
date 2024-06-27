@@ -47,13 +47,21 @@ public class TestDate extends Oracle2YashanDBBaseTest {
   @Test
   public void test() throws Exception {
     thread.start();
-    Thread.sleep(Configuration.threadSleep);
-    ResultSet resultSet = targetStmt.executeQuery(selectCount);
-    if (resultSet.next()) {
-      Integer sum = resultSet.getInt(1);
-      Assertions.assertEquals(targetSum, sum);
-    } else {
-      assert false;
+    int loopNum = 0;
+
+    while (loopNum < 10) {
+      ResultSet resultSet = targetStmt.executeQuery(selectCount);
+      if (resultSet.next()) {
+        Integer sum = resultSet.getInt(1);
+        if (sum != 0) {
+          Assertions.assertEquals(targetSum, sum);
+          break;
+        }
+      }
+      System.out.println(loopNum);
+      loopNum++;
+      Thread.sleep(3000);
     }
+    Assertions.assertTrue(loopNum < 10);
   }
 }

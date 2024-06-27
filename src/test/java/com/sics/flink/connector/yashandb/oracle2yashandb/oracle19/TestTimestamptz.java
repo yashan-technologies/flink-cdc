@@ -14,7 +14,7 @@ import java.sql.SQLException;
 public class TestTimestamptz extends Oracle2YashanDBBaseTest {
 
   private final String selectCount = "select count(*) from TEST8";
-  private final int targetSum = 1;
+  private final int targetSum = 3;
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {

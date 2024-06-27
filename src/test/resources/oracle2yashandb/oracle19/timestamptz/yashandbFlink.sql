@@ -1,4 +1,4 @@
-create table Y_TEST6(
+create table Y_TEST8(
                        ID01 DECIMAL ,
                        ID03 TIMESTAMP ,PRIMARY KEY(ID01) NOT ENFORCED
 ) with(
@@ -7,5 +7,5 @@ create table Y_TEST6(
    'username' = '%s',
    'password' = '%s',
    'schema-name' = '%s',
-   'table-name' = 'TEST6'
+   'table-name' = 'TEST8'
                                       )

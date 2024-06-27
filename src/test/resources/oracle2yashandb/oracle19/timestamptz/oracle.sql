@@ -1,13 +1,13 @@
-create table TEST6(
+create table TEST8(
                       ID01 NUMBER  PRIMARY KEY,
-                      ID03 TIMESTAMP WITH LOCAL TIME ZONE
+                      ID03 TIMESTAMP WITH TIME ZONE
 );
 
 
 
-ALTER TABLE TEST6 ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS;
+ALTER TABLE TEST8 ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS;
 
 
-insert into TEST6 values(1,current_timestamp  );
+insert into TEST8 values(2,TO_TIMESTAMP_TZ('2024-06-27 12:34:56.789 +00:00', 'YYYY-MM-DD HH24:MI:SS.FF TZR'));
 
 

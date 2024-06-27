@@ -1,1 +1,1 @@
-drop table TEST6;
+drop table TEST8;

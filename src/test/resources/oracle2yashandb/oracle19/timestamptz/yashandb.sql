@@ -1,4 +1,4 @@
-create table TEST6(
+create table TEST8(
      ID01 NUMBER  PRIMARY KEY,
      ID03 TIMESTAMP
 );

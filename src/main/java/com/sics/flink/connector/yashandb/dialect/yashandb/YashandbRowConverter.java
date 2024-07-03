@@ -2,7 +2,7 @@ package com.sics.flink.connector.yashandb.dialect.yashandb;
 
 import com.sics.flink.connector.yashandb.converter.AbstractJdbcRowConverter;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
-import com.sics.flink.connector.yashandb.table.DataUtils;
+import com.sics.flink.connector.yashandb.utils.DataUtils;
 import com.yashandb.jdbc.YasBlob;
 import com.yashandb.jdbc.YasClob;
 import com.yashandb.jdbc.YasConnection;
@@ -197,13 +197,11 @@ public class YashandbRowConverter extends AbstractJdbcRowConverter {
           }
         };
       case INTERVAL_YEAR_MONTH:
-        return (val, index, statement) -> {
-          statement.setString(index, DataUtils.longToIntervalYear(val.getLong(index)));
-        };
+        return (val, index, statement) ->
+            statement.setString(index, DataUtils.longToIntervalYear(val.getLong(index)));
       case INTERVAL_DAY_TIME:
-        return (val, index, statement) -> {
-          statement.setString(index, DataUtils.longToIntervalDay(val.getLong(index)));
-        };
+        return (val, index, statement) ->
+            statement.setString(index, DataUtils.longToIntervalDay(val.getLong(index)));
       default:
         return super.createExternalConverter(type);
     }

@@ -1,8 +1,10 @@
-package com.sics.flink.connector.yashandb.table;
+package com.sics.flink.connector.yashandb.utils;
 
 import java.time.Duration;
 
 public class DataUtils {
+
+  private DataUtils() {}
 
   // The number of micro seconds for a time interval using the 365.25 / 12.0 formula for days per
   // month average.
@@ -30,7 +32,7 @@ public class DataUtils {
   public static String longToIntervalYear(long totalMicroseconds) {
     // 将毫秒转换为年和月
     // 这里假设1年=365.25天，用于考虑闰年的影响
-    // 将毫秒数转换为 Duration 对象
+    // 将毫秒数转换为 Duration 对象31,536,000,000
     Duration duration = Duration.ofNanos(totalMicroseconds * 1000);
     // 将 Duration 转换为年和月
     long years = duration.toDays() / 365;

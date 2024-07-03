@@ -2,14 +2,13 @@ package com.sics.flink.connector.yashandb.oracle2yashandb.oracle19;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.jupiter.api.Assertions;
-
 import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
 
 public class TestTimestamptz extends Oracle2YashanDBBaseTest {
 

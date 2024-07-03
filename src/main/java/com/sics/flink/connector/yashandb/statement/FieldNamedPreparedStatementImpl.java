@@ -309,9 +309,7 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
   private static @Nonnull Map<Integer, String> getIndexUDTTypeMap(
       Connection connection, String schemaName, String tableName, String[] fieldNames)
       throws SQLException {
-    if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
-      return new HashMap<>();
-    }
+
     if (tableName == null) {
       return new HashMap<>();
     }
@@ -350,10 +348,6 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
   private static @Nonnull Set<Integer> getBitColumnIndex(
       Connection connection, String schemaName, String tableName, String[] fieldNames)
       throws SQLException {
-    // 不是YashanDB Jdbc 就直接返回
-    if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
-      return new HashSet<>();
-    }
     if (tableName == null) {
       return new HashSet<>();
     }
@@ -381,10 +375,6 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
   private static @Nonnull Map<Integer, Integer> getTypes(
       Connection connection, String schemaName, String tableName, String[] fieldNames)
       throws SQLException {
-    // 不是YashanDB Jdbc 就直接返回
-    if (!Constant.YASHANDB_DRIVER.equals(connection.getMetaData().getDriverName())) {
-      return new HashMap<>();
-    }
     if (tableName == null) {
       return new HashMap<>();
     }

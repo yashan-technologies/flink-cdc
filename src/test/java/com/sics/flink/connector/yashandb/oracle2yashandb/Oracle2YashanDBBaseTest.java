@@ -2,8 +2,17 @@ package com.sics.flink.connector.yashandb.oracle2yashandb;
 
 import com.sics.flink.connector.yashandb.BaseTest;
 import com.sics.flink.connector.yashandb.config.Configuration;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 
 public class Oracle2YashanDBBaseTest extends BaseTest {
+
+  protected Connection getOracleConn() throws SQLException {
+    return DriverManager.getConnection(
+        Configuration.oracleUrl, Configuration.oracleUserName, Configuration.oraclePassword);
+  }
+
   @Override
   protected String formatSourceFlinkSql(String sql) {
     return String.format(

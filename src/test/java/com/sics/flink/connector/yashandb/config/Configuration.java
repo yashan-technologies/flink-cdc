@@ -15,6 +15,15 @@ public class Configuration {
   public static final long threadSleep;
 
   public static final String oracleUrl;
+  public static final String oracle11Url;
+
+  public static final boolean enableDebug;
+
+  public static final String oracle11HostName;
+  public static final String oracle11UserName;
+  public static final String oracle11Port;
+  public static final String oracle11Password;
+  public static final String oracle11DbName;
 
   static {
     ResourceBundle application = ResourceBundle.getBundle("application");
@@ -30,5 +39,14 @@ public class Configuration {
         String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbName);
 
     threadSleep = Long.parseLong(application.getString("thread.sleep"));
+    enableDebug = Boolean.parseBoolean(application.getString("enable.debug"));
+
+    oracle11HostName = application.getString("oracle11.hostname");
+    oracle11Port = application.getString("oracle11.port");
+    oracle11UserName = application.getString("oracle11.username");
+    oracle11Password = application.getString("oracle11.password");
+    oracle11DbName = application.getString("oracle11.database-name");
+    oracle11Url =
+        String.format("jdbc:oracle:thin:@%s:%s/%s", oracle11HostName, oracle11Port, oracle11DbName);
   }
 }

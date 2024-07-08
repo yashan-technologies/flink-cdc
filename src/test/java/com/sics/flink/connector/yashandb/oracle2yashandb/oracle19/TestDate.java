@@ -28,9 +28,7 @@ public class TestDate extends Oracle2YashanDBBaseTest {
     this.clearTargetSql = path + "clearYashanDB.sql";
     this.targetFlinkSql = path + "yashandbFlink.sql";
     this.insertSql = "insert into Y_TEST3 select * from O_TEST3";
-    this.sourceConn =
-        DriverManager.getConnection(
-            Configuration.oracleUrl, Configuration.oracleUserName, Configuration.oraclePassword);
+    this.sourceConn = getOracleConn();
     this.sourceStmt = sourceConn.createStatement();
     this.targetConn =
         DriverManager.getConnection(

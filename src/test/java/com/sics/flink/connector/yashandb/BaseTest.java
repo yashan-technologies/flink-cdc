@@ -1,5 +1,6 @@
 package com.sics.flink.connector.yashandb;
 
+import com.sics.flink.connector.yashandb.config.Configuration;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
@@ -62,7 +63,16 @@ public abstract class BaseTest {
               for (String s : yashandbFlinkSql1) {
                 tableEnvironment.executeSql(formatTargetFlinkSql(s));
               }
-              tableEnvironment.executeSql(insertSql);
+              if (Configuration.enableDebug) {
+                tableEnvironment.executeSql(insertSql).print();
+                try {
+                  env.execute();
+                } catch (Exception e) {
+                  e.printStackTrace();
+                }
+              } else {
+                tableEnvironment.executeSql(insertSql);
+              }
             });
   }
 

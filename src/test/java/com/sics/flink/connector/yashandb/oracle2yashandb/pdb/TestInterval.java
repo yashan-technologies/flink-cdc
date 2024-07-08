@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.oracle2yashandb.oracle19;
+package com.sics.flink.connector.yashandb.oracle2yashandb.pdb;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
@@ -6,11 +6,13 @@ import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
 
-public class TestInterval extends Oracle2YashanDBBaseTest {
+public class TestInterval extends PdbBaseTest {
 
   private final String selectCount = "select count(*) from TEST7";
   private final int targetSum = 2;
@@ -20,7 +22,7 @@ public class TestInterval extends Oracle2YashanDBBaseTest {
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath()
-            + "/oracle2yashandb/oracle19/interval/";
+            + "/oracle2yashandb/pdb/interval/";
     sourceSql = path + "oracle.sql";
     clearSourceSql = path + "clearOracle.sql";
     sourceFlinkSql = path + "oracleflink.sql";
@@ -29,8 +31,7 @@ public class TestInterval extends Oracle2YashanDBBaseTest {
     this.targetFlinkSql = path + "yashandbFlink.sql";
     this.insertSql = "insert into Y_TEST7 select * from O_TEST7";
     this.sourceConn =
-        DriverManager.getConnection(
-            Configuration.oracleUrl, Configuration.oracleUserName, Configuration.oraclePassword);
+            getOracleConn();
     this.sourceStmt = sourceConn.createStatement();
     this.targetConn =
         DriverManager.getConnection(

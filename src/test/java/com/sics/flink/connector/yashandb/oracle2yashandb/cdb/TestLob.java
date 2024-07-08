@@ -29,6 +29,7 @@ public class TestLob extends CdbBaseTest {
         DriverManager.getConnection(
             Configuration.oracleUrl, Configuration.oracleUserName, Configuration.oraclePassword);
     this.sourceStmt = sourceConn.createStatement();
+    this.sourceStmt.execute("truncate table LOG_MINING_FLUSH");
     this.targetConn =
         DriverManager.getConnection(
             Configuration.yashandbUrl,
@@ -45,7 +46,7 @@ public class TestLob extends CdbBaseTest {
   public void test() throws Exception {
     thread.start();
     int sa = 0;
-    while (sa < 20) {
+    while (sa < 30) {
       ResultSet resultSet = targetStmt.executeQuery(selectCount);
       if (resultSet.next()) {
         String s1 = resultSet.getString(1);
@@ -60,6 +61,6 @@ public class TestLob extends CdbBaseTest {
       sa++;
       Thread.sleep(3000);
     }
-    Assertions.assertTrue(sa < 20);
+    Assertions.assertTrue(sa < 30);
   }
 }

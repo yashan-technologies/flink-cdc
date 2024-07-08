@@ -12,9 +12,11 @@ public class Configuration {
   public static final String oraclePort;
   public static final String oraclePassword;
   public static final String oracleDbName;
+  public static final String oracleDbNamePdb;
   public static final long threadSleep;
 
   public static final String oracleUrl;
+  public static final String oraclePdbUrl;
   public static final String oracle11Url;
 
   public static final boolean enableDebug;
@@ -35,8 +37,11 @@ public class Configuration {
     oracleUserName = application.getString("oracle.username");
     oraclePassword = application.getString("oracle.password");
     oracleDbName = application.getString("oracle.database-name");
+    oracleDbNamePdb = application.getString("oracle.database-name-pdb");
     oracleUrl =
         String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbName);
+    oraclePdbUrl =
+            String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbNamePdb);
 
     threadSleep = Long.parseLong(application.getString("thread.sleep"));
     enableDebug = Boolean.parseBoolean(application.getString("enable.debug"));

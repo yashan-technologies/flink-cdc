@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.oracle2yashandb.oracle19;
+package com.sics.flink.connector.yashandb.oracle2yashandb.pdb;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
@@ -6,31 +6,32 @@ import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
 
-public class TestFloat extends Oracle2YashanDBBaseTest {
+public class TestTimestampltz extends PdbBaseTest {
 
-  private final String selectCount = "select count(*) from TEST2";
-  private final int targetSum = 1;
+  private final String selectCount = "select count(*) from TEST6";
+  private final int targetSum = 2;
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath()
-            + "/oracle2yashandb/oracle19/float0/";
+            + "/oracle2yashandb/pdb/timestampltz/";
     sourceSql = path + "oracle.sql";
     clearSourceSql = path + "clearOracle.sql";
     sourceFlinkSql = path + "oracleflink.sql";
     this.targetSql = path + "yashandb.sql";
     this.clearTargetSql = path + "clearYashanDB.sql";
     this.targetFlinkSql = path + "yashandbFlink.sql";
-    this.insertSql = "insert into Y_TEST2 select * from O_TEST2";
+    this.insertSql = "insert into Y_TEST6 select * from O_TEST6";
     this.sourceConn =
-        DriverManager.getConnection(
-            Configuration.oracleUrl, Configuration.oracleUserName, Configuration.oraclePassword);
+            getOracleConn();
     this.sourceStmt = sourceConn.createStatement();
     this.targetConn =
         DriverManager.getConnection(
@@ -47,13 +48,20 @@ public class TestFloat extends Oracle2YashanDBBaseTest {
   @Test
   public void test() throws Exception {
     thread.start();
-    Thread.sleep(Configuration.threadSleep);
-    ResultSet resultSet = targetStmt.executeQuery(selectCount);
-    if (resultSet.next()) {
-      Integer sum = resultSet.getInt(1);
-      Assertions.assertEquals(targetSum, sum);
-    } else {
-      assert false;
+    int sa = 0;
+    while (sa < 10) {
+      ResultSet resultSet = targetStmt.executeQuery(selectCount);
+      if (resultSet.next()) {
+        Integer sum = resultSet.getInt(1);
+        if (sum != 0) {
+          Assertions.assertEquals(targetSum, sum);
+          break;
+        }
+      }
+      System.out.println(sa);
+      sa++;
+      Thread.sleep(3000);
     }
+    Assertions.assertTrue(sa < 10);
   }
 }

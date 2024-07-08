@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.oracle2yashandb.oracle19;
+package com.sics.flink.connector.yashandb.oracle2yashandb.pdb;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
@@ -6,32 +6,33 @@ import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
 
-public class TestVarchar extends Oracle2YashanDBBaseTest {
-
-  private final String selectCount = "select count(*) from TEST1";
-  private final int targetSum = 9;
+public class TestLob extends PdbBaseTest {
+  private final String selectCount = "select * from TEST5";
+  private final int targetSum = 1;
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath()
-            + "/oracle2yashandb/oracle19/varchar/";
+            + "/oracle2yashandb/pdb/lob/";
     sourceSql = path + "oracle.sql";
     clearSourceSql = path + "clearOracle.sql";
     sourceFlinkSql = path + "oracleflink.sql";
     this.targetSql = path + "yashandb.sql";
     this.clearTargetSql = path + "clearYashanDB.sql";
     this.targetFlinkSql = path + "yashandbFlink.sql";
-    this.insertSql = "insert into Y_TEST1 select * from O_TEST1";
+    this.insertSql = "insert into Y_TEST5 select * from O_TEST5";
     this.sourceConn =
-        DriverManager.getConnection(
-            Configuration.oracleUrl, Configuration.oracleUserName, Configuration.oraclePassword);
+            getOracleConn();
     this.sourceStmt = sourceConn.createStatement();
+    this.sourceStmt.execute("truncate table LOG_MINING_FLUSH");
     this.targetConn =
         DriverManager.getConnection(
             Configuration.yashandbUrl,
@@ -47,13 +48,22 @@ public class TestVarchar extends Oracle2YashanDBBaseTest {
   @Test
   public void test() throws Exception {
     thread.start();
-    Thread.sleep(Configuration.threadSleep);
-    ResultSet resultSet = targetStmt.executeQuery(selectCount);
-    if (resultSet.next()) {
-      Integer sum = resultSet.getInt(1);
-      Assertions.assertEquals(targetSum, sum);
-    } else {
-      assert false;
+    int sa = 0;
+    while (sa < 30) {
+      ResultSet resultSet = targetStmt.executeQuery(selectCount);
+      if (resultSet.next()) {
+        String s1 = resultSet.getString(1);
+        String s2 = resultSet.getString(2);
+        String s3 = resultSet.getString(3);
+        String s4 = resultSet.getString(4);
+        String s5 = resultSet.getString(5);
+        Assertions.assertEquals("1 2 2 12 {}", s1 + " " + s2 + " " + s3 + " " + s4 + " " + s5);
+        break;
+      }
+      System.out.println(sa);
+      sa++;
+      Thread.sleep(3000);
     }
+    Assertions.assertTrue(sa < 30);
   }
 }

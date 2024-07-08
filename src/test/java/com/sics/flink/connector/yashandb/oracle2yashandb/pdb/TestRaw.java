@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.oracle2yashandb.oracle19;
+package com.sics.flink.connector.yashandb.oracle2yashandb.pdb;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
@@ -6,29 +6,32 @@ import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
 
-public class TestDate extends Oracle2YashanDBBaseTest {
+public class TestRaw extends PdbBaseTest {
 
-  private final String selectCount = "select count(*) from TEST3";
-  private final int targetSum = 1;
+  private final String selectCount = "select count(*) from TEST4";
+  private final int targetSum = 2;
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath()
-            + "/oracle2yashandb/oracle19/date/";
+            + "/oracle2yashandb/pdb/raw/";
     sourceSql = path + "oracle.sql";
     clearSourceSql = path + "clearOracle.sql";
     sourceFlinkSql = path + "oracleflink.sql";
     this.targetSql = path + "yashandb.sql";
     this.clearTargetSql = path + "clearYashanDB.sql";
     this.targetFlinkSql = path + "yashandbFlink.sql";
-    this.insertSql = "insert into Y_TEST3 select * from O_TEST3";
-    this.sourceConn = getOracleConn();
+    this.insertSql = "insert into Y_TEST4 select * from O_TEST4";
+    this.sourceConn =
+            getOracleConn();
     this.sourceStmt = sourceConn.createStatement();
     this.targetConn =
         DriverManager.getConnection(
@@ -45,21 +48,13 @@ public class TestDate extends Oracle2YashanDBBaseTest {
   @Test
   public void test() throws Exception {
     thread.start();
-    int loopNum = 0;
-
-    while (loopNum < 10) {
-      ResultSet resultSet = targetStmt.executeQuery(selectCount);
-      if (resultSet.next()) {
-        Integer sum = resultSet.getInt(1);
-        if (sum != 0) {
-          Assertions.assertEquals(targetSum, sum);
-          break;
-        }
-      }
-      System.out.println(loopNum);
-      loopNum++;
-      Thread.sleep(3000);
+    Thread.sleep(Configuration.threadSleep);
+    ResultSet resultSet = targetStmt.executeQuery(selectCount);
+    if (resultSet.next()) {
+      Integer sum = resultSet.getInt(1);
+      Assertions.assertEquals(targetSum, sum);
+    } else {
+      assert false;
     }
-    Assertions.assertTrue(loopNum < 10);
   }
 }

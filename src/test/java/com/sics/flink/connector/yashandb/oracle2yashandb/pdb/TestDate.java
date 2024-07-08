@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.oracle2yashandb.oracle19;
+package com.sics.flink.connector.yashandb.oracle2yashandb.pdb;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
@@ -6,31 +6,31 @@ import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+
+import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
 
-public class TestTimestampltz extends Oracle2YashanDBBaseTest {
+public class TestDate extends PdbBaseTest {
 
-  private final String selectCount = "select count(*) from TEST6";
-  private final int targetSum = 2;
+  private final String selectCount = "select count(*) from TEST3";
+  private final int targetSum = 1;
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath()
-            + "/oracle2yashandb/oracle19/timestampltz/";
+            + "/oracle2yashandb/pdb/date/";
     sourceSql = path + "oracle.sql";
     clearSourceSql = path + "clearOracle.sql";
     sourceFlinkSql = path + "oracleflink.sql";
     this.targetSql = path + "yashandb.sql";
     this.clearTargetSql = path + "clearYashanDB.sql";
     this.targetFlinkSql = path + "yashandbFlink.sql";
-    this.insertSql = "insert into Y_TEST6 select * from O_TEST6";
-    this.sourceConn =
-        DriverManager.getConnection(
-            Configuration.oracleUrl, Configuration.oracleUserName, Configuration.oraclePassword);
+    this.insertSql = "insert into Y_TEST3 select * from O_TEST3";
+    this.sourceConn = getOracleConn();
     this.sourceStmt = sourceConn.createStatement();
     this.targetConn =
         DriverManager.getConnection(
@@ -47,8 +47,9 @@ public class TestTimestampltz extends Oracle2YashanDBBaseTest {
   @Test
   public void test() throws Exception {
     thread.start();
-    int sa = 0;
-    while (sa < 10) {
+    int loopNum = 0;
+
+    while (loopNum < 10) {
       ResultSet resultSet = targetStmt.executeQuery(selectCount);
       if (resultSet.next()) {
         Integer sum = resultSet.getInt(1);
@@ -57,10 +58,10 @@ public class TestTimestampltz extends Oracle2YashanDBBaseTest {
           break;
         }
       }
-      System.out.println(sa);
-      sa++;
+      System.out.println(loopNum);
+      loopNum++;
       Thread.sleep(3000);
     }
-    Assertions.assertTrue(sa < 10);
+    Assertions.assertTrue(loopNum < 10);
   }
 }

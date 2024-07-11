@@ -1,6 +1,6 @@
 create table O_TEST6(
                        ID01 DECIMAL ,
-                       ID03 TIMESTAMP , PRIMARY KEY(ID01) NOT ENFORCED
+                       ID03 TIMESTAMP(9) , PRIMARY KEY(ID01) NOT ENFORCED
 ) with(
                           'connector' = 'oracle-cdc',
                           'hostname' = '%s',

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Assertions;
 public class TestFloat extends Oracle11gBase {
 
   private final String selectCount = "select count(*) from TEST2";
-  private final int targetSum = 1;
+  private final int targetSum = 14;
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {

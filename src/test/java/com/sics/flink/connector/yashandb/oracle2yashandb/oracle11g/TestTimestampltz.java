@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Assertions;
 public class TestTimestampltz extends Oracle11gBase {
 
   private final String selectCount = "select count(*) from TEST6";
-  private final int targetSum = 2;
+  private final int targetSum = 4;
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {

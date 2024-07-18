@@ -18,9 +18,8 @@
 
 package com.sics.flink.connector.yashandb.internal.executor;
 
-import com.yashandb.jdbc.YasStatement;
+import com.sics.flink.connector.yashandb.utils.StatementUtils;
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
@@ -116,12 +115,12 @@ public final class TableBufferReducedStatementExecutor
         "end batch , batch size: {}, consume time: {}", reduceBuffer.size(), batchEnd - start);
     upsertExecutor.executeBatch();
     if (upsertExecutor instanceof TableSimpleStatementExecutor) {
-      dealWithFailedRecord(
+      StatementUtils.dealWithFailedRecord(
           upsertSize, ((TableSimpleStatementExecutor) upsertExecutor).getPreparedStatement());
     }
     deleteExecutor.executeBatch();
     if (deleteExecutor instanceof TableSimpleStatementExecutor) {
-      dealWithFailedRecord(
+      StatementUtils.dealWithFailedRecord(
           deleteSize, ((TableSimpleStatementExecutor) deleteExecutor).getPreparedStatement());
     }
     long excuteBatchEnd = System.currentTimeMillis();
@@ -130,17 +129,6 @@ public final class TableBufferReducedStatementExecutor
         reduceBuffer.size(),
         excuteBatchEnd - batchEnd);
     reduceBuffer.clear();
-  }
-
-  private void dealWithFailedRecord(int bufferSize, PreparedStatement statement) {
-    String msg;
-    for (int i = 0; i < bufferSize; i++) {
-      if ((msg = ((YasStatement) statement).getBatchError(i)) != null) {
-        LOG.info("batch error: {}", msg);
-        RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
-        throw runtimeException;
-      }
-    }
   }
 
   @Override

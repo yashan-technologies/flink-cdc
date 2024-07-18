@@ -8,6 +8,7 @@ public class Constant {
       "select COLUMN_NAME,DATA_TYPE,DATA_TYPE_OWNER from ALL_TAB_COLUMNS where OWNER = '%s' and TABLE_NAME = '%s'";
 
   public static final String YASHANDB_DRIVER = "YashanDB JDBC Driver";
+  public static final boolean IS_BATCH_ERROR = Boolean.TRUE;
 
   public static final char QUOTE_CHAR = '"';
 }

@@ -19,7 +19,8 @@
 package com.sics.flink.connector.yashandb.internal.executor;
 
 import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
-import com.yashandb.jdbc.YasStatement;
+import com.sics.flink.connector.yashandb.constant.Constant;
+import com.sics.flink.connector.yashandb.utils.StatementUtils;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -58,6 +59,7 @@ class KeyedBatchStatementExecutor<T, K> implements JdbcBatchStatementExecutor<T>
   @Override
   public void prepareStatements(Connection connection) throws SQLException {
     st = connection.prepareStatement(sql);
+    StatementUtils.setBatchError(st, Constant.IS_BATCH_ERROR);
   }
 
   @Override
@@ -73,19 +75,8 @@ class KeyedBatchStatementExecutor<T, K> implements JdbcBatchStatementExecutor<T>
         st.addBatch();
       }
       st.executeBatch();
-      dealWithFailedRecord(batch.size());
+      StatementUtils.dealWithFailedRecord(batch.size(), st);
       batch.clear();
-    }
-  }
-
-  private void dealWithFailedRecord(int bufferSize) {
-    String msg;
-    for (int i = 0; i < bufferSize; i++) {
-      if ((msg = ((YasStatement) st).getBatchError(i)) != null) {
-        LOG.info("batch error: {}", msg);
-        RuntimeException runtimeException = new RuntimeException("batch error: " + msg);
-        throw runtimeException;
-      }
     }
   }
 

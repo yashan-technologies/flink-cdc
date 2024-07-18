@@ -239,7 +239,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
     }
     long startCommit = System.currentTimeMillis();
     LOG.info(
-        "flush->commit consume time: {}, start commit，batch size：{}",
+        "flush -> commit consume time: {}, start commit，batch size：{}",
         startCommit - start,
         bufferSize);
     try {

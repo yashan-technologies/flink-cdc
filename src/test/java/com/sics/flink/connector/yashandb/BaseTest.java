@@ -1,15 +1,84 @@
 package com.sics.flink.connector.yashandb;
 
+import com.sics.flink.connector.yashandb.config.Configuration;
 import java.io.BufferedReader;
 import java.io.FileReader;
 import java.io.IOException;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
+import org.apache.flink.table.api.EnvironmentSettings;
+import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
+import org.junit.After;
 import org.junit.platform.commons.util.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-public class BaseTest {
+public abstract class BaseTest {
+  private static final Logger logger = LoggerFactory.getLogger(BaseTest.class);
+
+  protected Connection sourceConn;
+  protected Statement sourceStmt;
+  protected Connection targetConn;
+  protected Statement targetStmt;
+  protected String path;
+
+  protected String sourceSql;
+  protected String clearSourceSql;
+  protected String sourceFlinkSql;
+  protected String targetSql;
+  protected String clearTargetSql;
+  protected String targetFlinkSql;
+  protected String insertSql;
+  protected Thread thread;
+
+  protected void createThread() {
+    thread =
+        new Thread(
+            () -> {
+              StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
+              EnvironmentSettings settings =
+                  EnvironmentSettings.inStreamingMode().newInstance().build();
+              StreamTableEnvironment tableEnvironment =
+                  StreamTableEnvironment.create(env, settings);
+              List<String> flinkSql;
+              try {
+                flinkSql = readSQLStatements(sourceFlinkSql);
+              } catch (IOException e) {
+                throw new RuntimeException(e);
+              }
+              for (String s : flinkSql) {
+                tableEnvironment.executeSql(formatSourceFlinkSql(s));
+              }
+
+              List<String> yashandbFlinkSql1;
+              try {
+                yashandbFlinkSql1 = readSQLStatements(targetFlinkSql);
+              } catch (IOException e) {
+                throw new RuntimeException(e);
+              }
+              for (String s : yashandbFlinkSql1) {
+                tableEnvironment.executeSql(formatTargetFlinkSql(s));
+              }
+              if (Configuration.enableDebug) {
+                tableEnvironment.executeSql(insertSql).print();
+                try {
+                  env.execute();
+                } catch (Exception e) {
+                  e.printStackTrace();
+                }
+              } else {
+                tableEnvironment.executeSql(insertSql);
+              }
+            });
+  }
+
+  protected abstract String formatSourceFlinkSql(String sql);
+
+  protected abstract String formatTargetFlinkSql(String sql);
 
   public void prePrepare(Statement statement, String fileName) throws IOException, SQLException {
     List<String> list = readSQLStatements(fileName);
@@ -18,6 +87,19 @@ public class BaseTest {
         statement.execute(s);
       } catch (SQLException e) {
         throw new SQLException("execute sql:" + s, e);
+      }
+    }
+  }
+
+  public void clearDb(Statement statement, String fileName) throws IOException, SQLException {
+    List<String> list = readSQLStatements(fileName);
+    for (String s : list) {
+      try {
+        if (StringUtils.isNotBlank(s)) {
+          statement.execute(s);
+        }
+      } catch (SQLException e) {
+        logger.warn("not exist.", e);
       }
     }
   }
@@ -47,10 +129,16 @@ public class BaseTest {
     return sqlStatements;
   }
 
-  public void post(Statement statement, String fileName) throws IOException, SQLException {
-    List<String> list = readSQLStatements(fileName);
-    for (String s : list) {
-      statement.execute(s);
+  @After
+  public void after() throws SQLException, IOException {
+    clearDb(sourceStmt, clearSourceSql);
+    clearDb(targetStmt, clearTargetSql);
+    if (thread != null) {
+      thread.interrupt();
     }
+    sourceStmt.close();
+    targetStmt.close();
+    sourceConn.close();
+    targetConn.close();
   }
 }

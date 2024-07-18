@@ -1,0 +1,4 @@
+create table TEST6(
+     ID01 NUMBER  PRIMARY KEY,
+     ID03 TIMESTAMP
+);

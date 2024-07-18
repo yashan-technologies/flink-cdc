@@ -103,6 +103,9 @@ public interface FieldNamedPreparedStatement extends AutoCloseable {
   /** get indexUDTTypeMap. */
   Map<Integer, String> getIndexUDTTypeMap();
 
+  /** get indexAndDataTypeMap. */
+  Map<Integer, Integer> getIndexAndDataTypeMap();
+
   /** get PreparedStatement. */
   PreparedStatement getPreparedStatement();
 

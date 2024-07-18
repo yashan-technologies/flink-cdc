@@ -1,0 +1,15 @@
+create table TEST6(
+                      ID01 NUMBER  PRIMARY KEY,
+                      ID03 TIMESTAMP WITH LOCAL TIME ZONE
+);
+
+
+
+ALTER TABLE TEST6 ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS;
+INSERT INTO TEST6 (ID01, ID03)
+VALUES (2, TIMESTAMP '1970-01-01 00:00:00');
+
+
+insert into TEST6 values(1,current_timestamp  );
+
+

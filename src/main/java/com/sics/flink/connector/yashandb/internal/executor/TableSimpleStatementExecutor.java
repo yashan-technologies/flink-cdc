@@ -54,7 +54,8 @@ public final class TableSimpleStatementExecutor implements JdbcBatchStatementExe
     // YashanDB convertor support UDT need UDT TYPE, UDT TYPE need table name and connection
     // query database, which operation in FieldNamedPreparedStatement.
     if (converter instanceof YashandbRowConverter) {
-      ((YashandbRowConverter) converter).reCreateExternalConverter(st.getIndexUDTTypeMap());
+      ((YashandbRowConverter) converter)
+          .reCreateExternalConverter(st.getIndexUDTTypeMap(), st.getIndexAndDataTypeMap());
     }
   }
 

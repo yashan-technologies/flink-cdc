@@ -1,13 +1,11 @@
 package com.sics.flink.connector.yashandb.oracle2yashandb.pdb;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
-import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
+import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-
-import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
@@ -30,8 +28,7 @@ public class TestInterval extends PdbBaseTest {
     this.clearTargetSql = path + "clearYashanDB.sql";
     this.targetFlinkSql = path + "yashandbFlink.sql";
     this.insertSql = "insert into Y_TEST7 select * from O_TEST7";
-    this.sourceConn =
-            getOracleConn();
+    this.sourceConn = getOracleConn();
     this.sourceStmt = sourceConn.createStatement();
     this.targetConn =
         DriverManager.getConnection(

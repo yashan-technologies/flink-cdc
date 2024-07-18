@@ -118,6 +118,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     validateDataTypeWithJdbcDialect(
         context.getPhysicalRowDataType(), config.get(URL), context.getClassLoader());
     return new JdbcDynamicTableSource(
+        config,
         getJdbcOptions(helper.getOptions(), context.getClassLoader()),
         getJdbcReadOptions(helper.getOptions()),
         helper.getOptions().get(LookupOptions.MAX_RETRIES),

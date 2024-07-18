@@ -1,13 +1,11 @@
 package com.sics.flink.connector.yashandb.oracle2yashandb.pdb;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
-import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
+import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-
-import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
@@ -20,9 +18,7 @@ public class TestRaw extends PdbBaseTest {
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
     Class.forName("com.yashandb.jdbc.Driver");
-    path =
-        this.getClass().getClassLoader().getResource("").getPath()
-            + "/oracle2yashandb/pdb/raw/";
+    path = this.getClass().getClassLoader().getResource("").getPath() + "/oracle2yashandb/pdb/raw/";
     sourceSql = path + "oracle.sql";
     clearSourceSql = path + "clearOracle.sql";
     sourceFlinkSql = path + "oracleflink.sql";
@@ -30,8 +26,7 @@ public class TestRaw extends PdbBaseTest {
     this.clearTargetSql = path + "clearYashanDB.sql";
     this.targetFlinkSql = path + "yashandbFlink.sql";
     this.insertSql = "insert into Y_TEST4 select * from O_TEST4";
-    this.sourceConn =
-            getOracleConn();
+    this.sourceConn = getOracleConn();
     this.sourceStmt = sourceConn.createStatement();
     this.targetConn =
         DriverManager.getConnection(

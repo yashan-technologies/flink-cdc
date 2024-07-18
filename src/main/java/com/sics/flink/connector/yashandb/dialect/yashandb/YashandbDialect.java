@@ -24,6 +24,10 @@ public class YashandbDialect extends AbstractDialect {
   private static final int MAX_DECIMAL_PRECISION = 65;
   private static final int MIN_DECIMAL_PRECISION = 1;
 
+  public String getCurrentScn() {
+    return "SELECT CURRENT_SCN FROM \"V_$DATABASE\"";
+  }
+
   @Override
   public Set<LogicalTypeRoot> supportedTypes() {
     return EnumSet.of(

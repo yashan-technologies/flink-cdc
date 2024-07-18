@@ -1,0 +1,125 @@
+package com.sics.flink.connector.yashandb.source.reader.external;
+
+import com.sics.flink.connector.yashandb.split.DataChangeEvent;
+import com.sics.flink.connector.yashandb.split.SourceRecords;
+import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
+import java.util.Iterator;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import javax.annotation.Nullable;
+import org.apache.flink.shaded.guava31.com.google.common.util.concurrent.ThreadFactoryBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** 全量阶段 */
+public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, YashanDBSourceSplit> {
+
+  private static final Logger LOG = LoggerFactory.getLogger(IncrementalSourceScanFetcher.class);
+
+  public AtomicBoolean hasNextElement;
+  public AtomicBoolean reachEnd;
+
+  private final FetchTask.Context taskContext;
+  private final ExecutorService executorService;
+  private volatile ArrayBlockingQueue<DataChangeEvent> queue;
+  private volatile Throwable readException;
+
+  // task to read snapshot for current split
+  private FetchTask<YashanDBSourceSplit> snapshotSplitReadTask;
+  //    private SnapshotSplit currentSnapshotSplit;
+
+  private static final long READER_CLOSE_TIMEOUT_SECONDS = 30L;
+
+  public IncrementalSourceScanFetcher(FetchTask.Context taskContext, int subtaskId) {
+    this.taskContext = taskContext;
+    ThreadFactory threadFactory =
+        new ThreadFactoryBuilder()
+            .setNameFormat("debezium-snapshot-reader-" + subtaskId)
+            .setUncaughtExceptionHandler((thread, throwable) -> setReadException(throwable))
+            .build();
+    this.executorService = Executors.newSingleThreadExecutor(threadFactory);
+    this.hasNextElement = new AtomicBoolean(false);
+    this.reachEnd = new AtomicBoolean(false);
+  }
+
+  private void setReadException(Throwable throwable) {
+    LOG.error(
+        String.format("Execute snapshot read task for snapshot split %s fail", "fdhjdfh"),
+        throwable);
+    if (readException == null) {
+      readException = throwable;
+    } else {
+      readException.addSuppressed(throwable);
+    }
+  }
+
+  @Override
+  public void submitTask(FetchTask<YashanDBSourceSplit> fetchTask) {
+    //        this.snapshotSplitReadTask = fetchTask;
+    //        this.currentSnapshotSplit = fetchTask.getSplit().asSnapshotSplit();
+    //        taskContext.configure(currentSnapshotSplit);
+    //        this.queue = taskContext.getQueue();
+    //        this.hasNextElement.set(true);
+    //        this.reachEnd.set(false);
+    //
+    //        executorService.execute(
+    //                () -> {
+    //                    try {
+    //                        snapshotSplitReadTask.execute(taskContext);
+    //                    } catch (Exception e) {
+    //                        setReadException(e);
+    //                    }
+    //                });
+  }
+
+  @Override
+  public boolean isFinished() {
+    //        return currentSnapshotSplit == null
+    //                || (!snapshotSplitReadTask.isRunning() && !hasNextElement.get() &&
+    // reachEnd.get());
+    return true;
+  }
+
+  @Nullable
+  @Override
+  public Iterator<SourceRecords> pollSplitRecords() throws InterruptedException {
+
+    if (hasNextElement.get()) {
+
+      return null;
+    }
+    // the data has been polled, no more data
+    reachEnd.compareAndSet(false, true);
+    return null;
+  }
+
+  @Override
+  public void close() {
+    try {
+      if (taskContext != null) {
+        taskContext.close();
+      }
+
+      if (snapshotSplitReadTask != null) {
+        snapshotSplitReadTask.close();
+      }
+
+      if (executorService != null) {
+        executorService.shutdown();
+        if (!executorService.awaitTermination(READER_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+          LOG.warn("Failed to close the scan fetcher in {} seconds.", READER_CLOSE_TIMEOUT_SECONDS);
+        }
+      }
+    } catch (Exception e) {
+      LOG.error("Close scan fetcher error", e);
+    }
+  }
+
+  public ExecutorService getExecutorService() {
+    return executorService;
+  }
+}

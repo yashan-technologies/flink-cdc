@@ -29,12 +29,14 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.flink.annotation.Internal;
+import org.apache.flink.configuration.ReadableConfig;
 import org.apache.flink.table.connector.ChangelogMode;
 import org.apache.flink.table.connector.Projection;
 import org.apache.flink.table.connector.source.DynamicTableSource;
@@ -44,6 +46,7 @@ import org.apache.flink.table.connector.source.ScanTableSource;
 import org.apache.flink.table.connector.source.abilities.SupportsFilterPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsLimitPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsProjectionPushDown;
+import org.apache.flink.table.connector.source.abilities.SupportsReadingMetadata;
 import org.apache.flink.table.connector.source.lookup.LookupFunctionProvider;
 import org.apache.flink.table.connector.source.lookup.PartialCachingLookupProvider;
 import org.apache.flink.table.connector.source.lookup.cache.LookupCache;
@@ -59,6 +62,7 @@ import org.slf4j.LoggerFactory;
 @Internal
 public class JdbcDynamicTableSource
     implements ScanTableSource,
+        SupportsReadingMetadata,
         LookupTableSource,
         SupportsProjectionPushDown,
         SupportsLimitPushDown,
@@ -74,13 +78,16 @@ public class JdbcDynamicTableSource
   private long limit = -1;
   private List<String> resolvedPredicates = new ArrayList<>();
   private Serializable[] pushdownParams = new Serializable[0];
+  private ReadableConfig config;
 
   public JdbcDynamicTableSource(
+      ReadableConfig config,
       InternalJdbcConnectionOptions options,
       JdbcReadOptions readOptions,
       int lookupMaxRetryTimes,
       @Nullable LookupCache cache,
       DataType physicalRowDataType) {
+    this.config = config;
     this.options = options;
     this.readOptions = readOptions;
     this.lookupMaxRetryTimes = lookupMaxRetryTimes;
@@ -204,7 +211,7 @@ public class JdbcDynamicTableSource
   public DynamicTableSource copy() {
     JdbcDynamicTableSource newSource =
         new JdbcDynamicTableSource(
-            options, readOptions, lookupMaxRetryTimes, cache, physicalRowDataType);
+            config, options, readOptions, lookupMaxRetryTimes, cache, physicalRowDataType);
     newSource.resolvedPredicates = new ArrayList<>(this.resolvedPredicates);
     newSource.pushdownParams = Arrays.copyOf(this.pushdownParams, this.pushdownParams.length);
     return newSource;
@@ -291,4 +298,12 @@ public class JdbcDynamicTableSource
     }
     return allPushdownParams;
   }
+
+  @Override
+  public Map<String, DataType> listReadableMetadata() {
+    return null;
+  }
+
+  @Override
+  public void applyReadableMetadata(List<String> metadataKeys, DataType producedDataType) {}
 }

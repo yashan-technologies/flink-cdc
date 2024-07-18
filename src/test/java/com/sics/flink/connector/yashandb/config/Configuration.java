@@ -41,7 +41,7 @@ public class Configuration {
     oracleUrl =
         String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbName);
     oraclePdbUrl =
-            String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbNamePdb);
+        String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbNamePdb);
 
     threadSleep = Long.parseLong(application.getString("thread.sleep"));
     enableDebug = Boolean.parseBoolean(application.getString("enable.debug"));

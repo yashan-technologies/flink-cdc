@@ -1,6 +1,6 @@
 package com.sics.flink.connector.yashandb.source;
 
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import com.sics.ystream.metadata.TableId;
 import java.io.IOException;
@@ -14,7 +14,7 @@ import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.databind.ObjectMap
 import org.apache.flink.table.catalog.TableChange;
 
 public class SourceSplitSerializer
-    implements SimpleVersionedSerializer<YashanDBSourceSplit>, Serializable {
+    implements SimpleVersionedSerializer<SourceSplitBase>, Serializable {
   private static final int VERSION = 5;
   private static final ThreadLocal<DataOutputSerializer> SERIALIZER_CACHE =
       ThreadLocal.withInitial(() -> new DataOutputSerializer(64));
@@ -67,7 +67,7 @@ public class SourceSplitSerializer
   }
 
   @Override
-  public byte[] serialize(YashanDBSourceSplit split) throws IOException {
+  public byte[] serialize(SourceSplitBase split) throws IOException {
     if (split.isSnapshotSplit()) {
       // 序列化全量split
       // TODO:
@@ -95,7 +95,7 @@ public class SourceSplitSerializer
   }
 
   @Override
-  public YashanDBSourceSplit deserialize(int version, byte[] serialized) throws IOException {
+  public SourceSplitBase deserialize(int version, byte[] serialized) throws IOException {
     switch (version) {
       case 1:
       case 2:
@@ -108,7 +108,7 @@ public class SourceSplitSerializer
     }
   }
 
-  public YashanDBSourceSplit deserializeSplit(int version, byte[] serialized) throws IOException {
+  public SourceSplitBase deserializeSplit(int version, byte[] serialized) throws IOException {
     final DataInputDeserializer in = new DataInputDeserializer(serialized);
 
     int splitKind = in.readInt();

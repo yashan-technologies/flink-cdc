@@ -2,11 +2,11 @@ package com.sics.flink.connector.yashandb.source.reader.external;
 
 import com.sics.flink.connector.yashandb.source.reader.JdbcSourceFetchTaskContext;
 import com.sics.flink.connector.yashandb.source.ystream.YstreamReadTask;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import java.sql.SQLException;
 
-public class YashanDBStreamFetchTask implements FetchTask<YashanDBSourceSplit> {
+public class YashanDBStreamFetchTask implements FetchTask<SourceSplitBase> {
 
   private final YashanDBStreamSplit split;
   private volatile boolean taskRunning = false;

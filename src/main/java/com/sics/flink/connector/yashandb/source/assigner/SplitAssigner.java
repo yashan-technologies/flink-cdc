@@ -1,7 +1,7 @@
 package com.sics.flink.connector.yashandb.source.assigner;
 
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -22,7 +22,7 @@ public interface SplitAssigner {
    * <p>When this method returns an empty {@code Optional}, then the set of splits is assumed to be
    * done and the source will finish once the readers finished their current splits.
    */
-  Optional<YashanDBSourceSplit> getNext();
+  Optional<SourceSplitBase> getNext();
 
   /**
    * Whether the split assigner is still waiting for callback of finished splits, i.e. {@link
@@ -49,7 +49,7 @@ public interface SplitAssigner {
    * Adds a set of splits to this assigner. This happens for example when some split processing
    * failed and the splits need to be re-added.
    */
-  void addSplits(Collection<YashanDBSourceSplit> splits);
+  void addSplits(Collection<SourceSplitBase> splits);
 
   /**
    * Creates a snapshot of the state of this split assigner, to be stored in a checkpoint.

@@ -5,7 +5,7 @@ import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.source.reader.external.FetchTask;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecord;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.table.JdbcConnectorOptions;
 import com.sics.flink.connector.yashandb.utils.YashanDBUtils;
 import com.sics.ystream.metadata.TableId;
@@ -35,7 +35,7 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
     return isRunning;
   }
 
-  public void configure(YashanDBSourceSplit sourceSplit) {
+  public void configure(SourceSplitBase sourceSplit) {
     // initial stateful objects
 
     this.queue =

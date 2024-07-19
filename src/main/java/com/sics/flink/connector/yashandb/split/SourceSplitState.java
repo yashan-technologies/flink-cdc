@@ -1,9 +1,9 @@
 package com.sics.flink.connector.yashandb.split;
 
 public abstract class SourceSplitState {
-  protected final YashanDBSourceSplit split;
+  protected final SourceSplitBase split;
 
-  public SourceSplitState(YashanDBSourceSplit split) {
+  public SourceSplitState(SourceSplitBase split) {
     this.split = split;
   }
 
@@ -28,5 +28,5 @@ public abstract class SourceSplitState {
   }
 
   /** Use the current split state to create a new SourceSplit. */
-  public abstract YashanDBSourceSplit toSourceSplit();
+  public abstract SourceSplitBase toSourceSplit();
 }

@@ -3,7 +3,7 @@ package com.sics.flink.connector.yashandb.source.reader.external;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.flink.connector.yashandb.split.SourceRecords;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import com.sics.ystream.metadata.TableId;
 import java.time.Duration;
@@ -25,7 +25,7 @@ import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, YashanDBSourceSplit> {
+public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, SourceSplitBase> {
   private static final Logger LOG = LoggerFactory.getLogger(IncrementalSourceStreamFetcher.class);
   public static final Duration RETURN_CONTROL_INTERVAL = Duration.ofSeconds(5);
   private final FetchTask.Context taskContext;
@@ -36,7 +36,7 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, Ya
   private volatile boolean currentTaskRunning;
   private volatile Throwable readException;
 
-  private FetchTask<YashanDBSourceSplit> streamFetchTask;
+  private FetchTask<SourceSplitBase> streamFetchTask;
   private YashanDBStreamSplit currentStreamSplit;
   //    private Map<TableId, List<FinishedSnapshotSplitInfo>> finishedSplitsInfo;
   // tableId -> the max splitHighWatermark
@@ -54,7 +54,7 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, Ya
   }
 
   @Override
-  public void submitTask(FetchTask<YashanDBSourceSplit> fetchTask) {
+  public void submitTask(FetchTask<SourceSplitBase> fetchTask) {
     this.streamFetchTask = fetchTask;
 
     this.currentStreamSplit = fetchTask.getSplit().asStreamSplit();

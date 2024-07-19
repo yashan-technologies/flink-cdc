@@ -3,13 +3,15 @@ package com.sics.flink.connector.yashandb.source.assigner;
 import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.utils.YashanDBUtils;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Optional;
+import org.apache.flink.util.FlinkException;
+import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,11 +49,13 @@ public class StreamSplitAssigner implements SplitAssigner {
   public void open() {}
 
   @Override
-  public Optional<YashanDBSourceSplit> getNext() {
+  public Optional<SourceSplitBase> getNext() {
     if (isStreamSplitAssigned) {
+      System.out.println("无 stream split");
       return Optional.empty();
     } else {
       isStreamSplitAssigned = true;
+      System.out.println("发派stream split");
       return Optional.of(createStreamSplit());
     }
   }
@@ -98,7 +102,8 @@ public class StreamSplitAssigner implements SplitAssigner {
   }
 
   @Override
-  public void addSplits(Collection<YashanDBSourceSplit> splits) {
+  public void addSplits(Collection<SourceSplitBase> splits) {
+    // 故障后需要存储splits. 是否重最新的起始点开始？
     isStreamSplitAssigned = false;
   }
 
@@ -113,7 +118,12 @@ public class StreamSplitAssigner implements SplitAssigner {
     String startingOffset;
     switch (startupOptions.startupMode) {
       case LATEST_OFFSET:
-        startingOffset = YashanDBUtils.displayCurrentScn(sourceConfig);
+        try {
+          startingOffset = YashanDBUtils.displayCurrentScn(sourceConfig);
+        } catch (FlinkException e) {
+          LOG.error("query current scn error", e);
+          throw new FlinkRuntimeException(e);
+        }
         break;
       case EARLIEST_OFFSET:
         startingOffset = "0";

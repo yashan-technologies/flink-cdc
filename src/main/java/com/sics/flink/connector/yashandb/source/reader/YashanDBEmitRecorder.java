@@ -65,9 +65,8 @@ public class YashanDBEmitRecorder<T> implements RecordEmitter<SourceRecords, T, 
   protected void emitElement(SourceRecord element, SourceOutput<T> output) throws Exception {
     outputCollector.output = output;
     // 提取当前信息的时间戳
-    T deserialize =
-        deserializationSchema.deserialize(element.getYstreamLcr(), element.getTableMetadata());
-    output.collect(deserialize);
+    deserializationSchema.deserialize(
+        element.getYstreamLcr(), element.getTableMetadata(), outputCollector);
   }
 
   private static class OutputCollector<T> implements Collector<T> {

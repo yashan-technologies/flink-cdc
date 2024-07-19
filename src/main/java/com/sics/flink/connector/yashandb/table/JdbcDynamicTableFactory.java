@@ -20,6 +20,7 @@ package com.sics.flink.connector.yashandb.table;
 
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.BULK_LOAD_ENABLE;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.DRIVER;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.HOSTNAME;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.INVERT_BIT_TYPE_DATA;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_CACHE_MAX_ROWS;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_CACHE_MISSING_KEY;
@@ -27,12 +28,14 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKU
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_MAX_RETRIES;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.MAX_RETRY_TIMEOUT;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.PASSWORD;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.PORT;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_AUTO_COMMIT;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_FETCH_SIZE;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_COLUMN;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_LOWER_BOUND;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_NUM;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_UPPER_BOUND;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_STARTUP_MODE;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCHEMA_NAME;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_BUFFER_FLUSH_INTERVAL;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_BUFFER_FLUSH_MAX_ROWS;
@@ -117,7 +120,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     validateConfigOptions(config, context.getClassLoader());
     validateDataTypeWithJdbcDialect(
         context.getPhysicalRowDataType(), config.get(URL), context.getClassLoader());
-    return new JdbcDynamicTableSource(
+    return new JdbcDynamicTableSource2(
         config,
         getJdbcOptions(helper.getOptions(), context.getClassLoader()),
         getJdbcReadOptions(helper.getOptions()),
@@ -240,6 +243,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     optionalOptions.add(INVERT_BIT_TYPE_DATA);
     optionalOptions.add(BULK_LOAD_ENABLE);
     optionalOptions.add(SCAN_PARTITION_COLUMN);
+    optionalOptions.add(SCAN_STARTUP_MODE);
     optionalOptions.add(SCAN_PARTITION_LOWER_BOUND);
     optionalOptions.add(SCAN_PARTITION_UPPER_BOUND);
     optionalOptions.add(SCAN_PARTITION_NUM);
@@ -254,6 +258,8 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     optionalOptions.add(SINK_MAX_RETRIES);
     optionalOptions.add(SINK_PARALLELISM);
     optionalOptions.add(SINK_SEMANTIC);
+    optionalOptions.add(HOSTNAME);
+    optionalOptions.add(PORT);
     optionalOptions.add(MAX_RETRY_TIMEOUT);
     optionalOptions.add(LookupOptions.CACHE_TYPE);
     optionalOptions.add(LookupOptions.PARTIAL_CACHE_EXPIRE_AFTER_ACCESS);

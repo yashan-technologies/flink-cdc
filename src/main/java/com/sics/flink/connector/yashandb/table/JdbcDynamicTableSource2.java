@@ -19,6 +19,8 @@
 package com.sics.flink.connector.yashandb.table;
 
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.CONNECT_TIMEOUT;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.HOSTNAME;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.PORT;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_FETCH_SIZE;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_INCREMENTAL_SNAPSHOT_CHUNK_KEY_COLUMN;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_INCREMENTAL_SNAPSHOT_CHUNK_SIZE;
@@ -32,6 +34,7 @@ import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnection
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
 import com.sics.flink.connector.yashandb.source.YashanDBSourceBuilder;
+import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -146,20 +149,22 @@ public class JdbcDynamicTableSource2
     TypeInformation<RowData> typeInfo =
         runtimeProviderContext.createTypeInformation(physicalRowDataType);
     // 2、序列化器
-    RowDataYstreamDeserializeSchema deserializeSchema =
+    YstreamDeserializationSchema<RowData> deserializeSchema =
         RowDataYstreamDeserializeSchema.newBuilder()
             .setPhysicalRowType(physicalDataType)
             .setResultTypeInfo(typeInfo)
             .build();
 
-    YashanDBIncrementalSource incrementalSource =
-        YashanDBSourceBuilder.newBuilder()
+    YashanDBIncrementalSource<RowData> incrementalSource =
+        YashanDBSourceBuilder.<RowData>newBuilder()
             .url(options.getDbURL())
             .databaseList(options.getSchemaName())
             .schemaList(options.getSchemaName())
             .tableList("\"" + options.getSchemaName() + "\".\"" + options.getTableName() + "\"")
             .username(options.getUsername().get())
             .password(options.getPassword().get())
+            .hostname(config.get(HOSTNAME))
+            .port(config.get(PORT))
             .startupOptions(getStartupOptions(config))
             .deserializer(deserializeSchema)
             .splitSize(config.get(SCAN_INCREMENTAL_SNAPSHOT_CHUNK_SIZE))

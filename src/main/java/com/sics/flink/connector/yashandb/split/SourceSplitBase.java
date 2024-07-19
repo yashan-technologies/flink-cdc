@@ -2,11 +2,11 @@ package com.sics.flink.connector.yashandb.split;
 
 import org.apache.flink.api.connector.source.SourceSplit;
 
-public class YashanDBSourceSplit implements SourceSplit {
+public class SourceSplitBase implements SourceSplit {
 
   protected final String splitId;
 
-  public YashanDBSourceSplit(String splitId) {
+  public SourceSplitBase(String splitId) {
     this.splitId = splitId;
   }
 

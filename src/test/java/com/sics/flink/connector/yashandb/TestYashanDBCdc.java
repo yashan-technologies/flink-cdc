@@ -11,8 +11,8 @@ import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 public class TestYashanDBCdc {
   public static void main(String[] args) throws Exception {
     ReadableConfig config = new Configuration();
-    YashanDBIncrementalSource source =
-        YashanDBIncrementalSource.newBuilder()
+    YashanDBIncrementalSource<String> source =
+        YashanDBIncrementalSource.<String>newBuilder()
             .url("jdbc:yasdb://192.168.8.203:2688/test")
             .hostname("192.168.8.203")
             .port(2688)

@@ -2,7 +2,7 @@ package com.sics.flink.connector.yashandb.source.reader.external;
 
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecords;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import java.util.Iterator;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -16,7 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** 全量阶段 */
-public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, YashanDBSourceSplit> {
+public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, SourceSplitBase> {
 
   private static final Logger LOG = LoggerFactory.getLogger(IncrementalSourceScanFetcher.class);
 
@@ -29,7 +29,7 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Yash
   private volatile Throwable readException;
 
   // task to read snapshot for current split
-  private FetchTask<YashanDBSourceSplit> snapshotSplitReadTask;
+  private FetchTask<SourceSplitBase> snapshotSplitReadTask;
   //    private SnapshotSplit currentSnapshotSplit;
 
   private static final long READER_CLOSE_TIMEOUT_SECONDS = 30L;
@@ -58,7 +58,7 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Yash
   }
 
   @Override
-  public void submitTask(FetchTask<YashanDBSourceSplit> fetchTask) {
+  public void submitTask(FetchTask<SourceSplitBase> fetchTask) {
     //        this.snapshotSplitReadTask = fetchTask;
     //        this.currentSnapshotSplit = fetchTask.getSplit().asSnapshotSplit();
     //        taskContext.configure(currentSnapshotSplit);

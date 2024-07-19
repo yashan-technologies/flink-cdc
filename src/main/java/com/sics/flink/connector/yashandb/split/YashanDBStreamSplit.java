@@ -5,7 +5,7 @@ import java.util.Map;
 import javax.annotation.Nullable;
 import org.apache.flink.table.catalog.TableChange;
 
-public class YashanDBStreamSplit extends YashanDBSourceSplit {
+public class YashanDBStreamSplit extends SourceSplitBase {
   private final String startScn;
   private final Map<TableId, TableChange> tableSchemas;
   @Nullable transient byte[] serializedFormCache;

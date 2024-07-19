@@ -2,8 +2,8 @@ package com.sics.flink.connector.yashandb.source;
 
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.source.assigner.SplitAssigner;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -21,13 +21,13 @@ import org.slf4j.LoggerFactory;
 
 /** 枚举的增量源枚举器接收拆分请求并将拆分分配给源. 存在于jobManager，TaskManager请求split并执行reader. */
 public class YashanDBIncrementalSourceEnumerator
-    implements SplitEnumerator<YashanDBSourceSplit, StreamPendingSplitsState> {
+    implements SplitEnumerator<SourceSplitBase, StreamPendingSplitsState> {
 
   private static final Logger LOG =
       LoggerFactory.getLogger(YashanDBIncrementalSourceEnumerator.class);
   private static final long CHECK_EVENT_INTERVAL = 30_000L;
 
-  protected final SplitEnumeratorContext<YashanDBSourceSplit> context;
+  protected final SplitEnumeratorContext<SourceSplitBase> context;
   private final YashanDBSourceConfig sourceConfig;
 
   protected final SplitAssigner splitAssigner;
@@ -41,7 +41,7 @@ public class YashanDBIncrementalSourceEnumerator
   @Nullable protected Integer streamSplitTaskId = null;
 
   public YashanDBIncrementalSourceEnumerator(
-      SplitEnumeratorContext<YashanDBSourceSplit> context,
+      SplitEnumeratorContext<SourceSplitBase> context,
       YashanDBSourceConfig sourceConfig,
       SplitAssigner splitAssigner,
       Boundedness boundedness) {
@@ -57,7 +57,7 @@ public class YashanDBIncrementalSourceEnumerator
    *
    * @return
    */
-  private List<YashanDBSourceSplit> discoverSplits() {
+  private List<SourceSplitBase> discoverSplits() {
     return new ArrayList<>();
   }
 
@@ -70,7 +70,7 @@ public class YashanDBIncrementalSourceEnumerator
         this::discoverSplits, this::syncWithReaders, CHECK_EVENT_INTERVAL, CHECK_EVENT_INTERVAL);
   }
 
-  protected void syncWithReaders(List<YashanDBSourceSplit> sourceSplits, Throwable t) {
+  protected void syncWithReaders(List<SourceSplitBase> sourceSplits, Throwable t) {
     // TODO: 仅增量不会执行
     if (t != null) {
       throw new FlinkRuntimeException("Failed to list obtain registered readers due to:", t);
@@ -141,9 +141,9 @@ public class YashanDBIncrementalSourceEnumerator
         continue;
       }
 
-      Optional<YashanDBSourceSplit> split = splitAssigner.getNext();
+      Optional<SourceSplitBase> split = splitAssigner.getNext();
       if (split.isPresent()) {
-        final YashanDBSourceSplit sourceSplit = split.get();
+        final SourceSplitBase sourceSplit = split.get();
         context.assignSplit(sourceSplit, nextAwaiting);
         if (sourceSplit instanceof YashanDBStreamSplit) {
           this.streamSplitTaskId = nextAwaiting;
@@ -159,17 +159,18 @@ public class YashanDBIncrementalSourceEnumerator
   }
 
   @Override
-  public void addSplitsBack(List<YashanDBSourceSplit> splits, int subtaskId) {
+  public void addSplitsBack(List<SourceSplitBase> splits, int subtaskId) {
     // 将拆分添加回拆分枚举器。只有当SourceReader发生故障，并且在最后一个成功的检查点之后分配了拆分时，才会发生这种情况。
     // SourceReader失败时会调用addSplitsBack()方法。SplitEnumerator应当收回已经被分配，
     // 但尚未被该SourceReader确认(acknowledged)的分片。
     LOG.debug("Incremental Source Enumerator adds splits back: {}", splits);
-    Optional<YashanDBSourceSplit> streamSplit =
-        splits.stream().filter(YashanDBSourceSplit::isStreamSplit).findAny();
+    Optional<SourceSplitBase> streamSplit =
+        splits.stream().filter(SourceSplitBase::isStreamSplit).findAny();
     if (streamSplit.isPresent()) {
       LOG.info("The enumerator adds add stream split back: {}", streamSplit);
       this.streamSplitTaskId = null;
     }
+    System.out.println("batch ");
     splitAssigner.addSplits(splits);
   }
 

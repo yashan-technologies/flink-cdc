@@ -5,12 +5,18 @@ import com.sics.ystream.metadata.TableMetadata;
 import com.sics.ystream.result.YstreamLcrInterface;
 import org.apache.flink.api.common.typeinfo.BasicTypeInfo;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
+import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.flink.util.Collector;
 
 public class JsonYstreamDeserializationSchema implements YstreamDeserializationSchema<String> {
+  private final ObjectMapper mapper = new ObjectMapper();
+
   @Override
-  public void deserialize(YstreamLcrInterface lcr, Collector<String> out) throws Exception {
-    //        System.out.println(lcr);
+  public void deserialize(
+      YstreamLcrInterface lcr, TableMetadata tableMetadata, Collector<String> out)
+      throws Exception {
+    System.out.println("record 接收");
+    out.collect("finish : " + lcr.toString());
   }
 
   @Override

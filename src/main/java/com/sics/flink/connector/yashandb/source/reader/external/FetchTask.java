@@ -4,7 +4,7 @@ import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecord;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.ystream.metadata.TableId;
 import java.sql.SQLException;
 import java.sql.Struct;
@@ -32,7 +32,7 @@ public interface FetchTask<Split> {
 
     boolean isRunning();
 
-    void configure(YashanDBSourceSplit sourceSplit);
+    void configure(SourceSplitBase sourceSplit);
 
     ArrayBlockingQueue<DataChangeEvent> getQueue();
 

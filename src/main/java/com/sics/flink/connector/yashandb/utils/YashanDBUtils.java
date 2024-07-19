@@ -6,17 +6,18 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import org.apache.flink.util.FlinkException;
 import org.apache.flink.util.FlinkRuntimeException;
 
 public class YashanDBUtils {
 
   private static final YashandbDialect dialect = new YashandbDialect();
 
-  public static String displayCurrentScn(YashanDBSourceConfig sourceConfig) {
+  public static String displayCurrentScn(YashanDBSourceConfig sourceConfig) throws FlinkException {
     try (Connection connection = createConnecion(sourceConfig)) {
       return currentRedoLogScn(connection);
     } catch (Exception e) {
-      throw new FlinkRuntimeException("Read the redoLog offset error", e);
+      throw new FlinkException("Read the redoLog offset error", e);
     }
   }
   /** Fetch current redoLog offsets in Oracle Server. */

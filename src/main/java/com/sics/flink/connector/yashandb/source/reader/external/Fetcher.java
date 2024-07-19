@@ -3,6 +3,12 @@ package com.sics.flink.connector.yashandb.source.reader.external;
 import java.util.Iterator;
 import javax.annotation.Nullable;
 
+/**
+ * Increment and snapshot task fetcher.
+ *
+ * @param <T>
+ * @param <Split>
+ */
 public interface Fetcher<T, Split> {
 
   /** Add to task to fetch, this should call only when the reader is idle. */

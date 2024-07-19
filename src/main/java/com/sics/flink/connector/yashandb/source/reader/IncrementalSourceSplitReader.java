@@ -8,9 +8,11 @@ import com.sics.flink.connector.yashandb.source.reader.external.FetchTask;
 import com.sics.flink.connector.yashandb.source.reader.external.Fetcher;
 import com.sics.flink.connector.yashandb.source.reader.external.IncrementalSourceScanFetcher;
 import com.sics.flink.connector.yashandb.source.reader.external.IncrementalSourceStreamFetcher;
+import com.sics.flink.connector.yashandb.source.reader.external.YashanDBScanFetchTask;
 import com.sics.flink.connector.yashandb.source.reader.external.YashanDBStreamFetchTask;
 import com.sics.flink.connector.yashandb.split.SourceRecords;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
+import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import java.io.IOException;
 import java.sql.SQLException;
@@ -27,15 +29,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
-    implements SplitReader<SourceRecords, YashanDBSourceSplit> {
+    implements SplitReader<SourceRecords, SourceSplitBase> {
 
   private static final Logger LOG = LoggerFactory.getLogger(IncrementalSourceSplitReader.class);
 
-  //    private final ArrayDeque<SnapshotSplit> snapshotSplits;
+  private final ArrayDeque<YashanDBSnapshotSplit> snapshotSplits;
   private final ArrayDeque<YashanDBStreamSplit> streamSplits;
   private final int subtaskId;
 
-  @Nullable private Fetcher<SourceRecords, YashanDBSourceSplit> currentFetcher;
+  @Nullable private Fetcher<SourceRecords, SourceSplitBase> currentFetcher;
 
   @Nullable private IncrementalSourceScanFetcher reusedScanFetcher;
   @Nullable private IncrementalSourceStreamFetcher reusedStreamFetcher;
@@ -52,7 +54,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
       C sourceConfig,
       IncrementalSourceReaderContext context) {
     this.subtaskId = subtaskId;
-    //        this.snapshotSplits = new ArrayDeque<>();
+    this.snapshotSplits = new ArrayDeque<>();
     this.streamSplits = new ArrayDeque<>(1);
     this.dialect = dialect;
     this.sourceConfig = sourceConfig;
@@ -64,6 +66,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
     try {
       suspendStreamReaderIfNeed();
+      // fetch下一批数据
       return pollSplitRecords();
     } catch (Exception e) {
       LOG.warn("fetch data failed.", e);
@@ -71,7 +74,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     }
   }
 
-  /** Suspends stream reader until updated stream split join again. */
+  /** Suspends stream reader until updated stream split join again.暂停流读取器，直到更新的流拆分再次加入。 */
   private void suspendStreamReaderIfNeed() throws Exception {
     if (currentFetcher != null
         && currentFetcher instanceof IncrementalSourceStreamFetcher
@@ -83,17 +86,16 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
   }
 
   @Override
-  public void handleSplitsChanges(SplitsChange<YashanDBSourceSplit> splitsChanges) {
+  public void handleSplitsChanges(SplitsChange<SourceSplitBase> splitsChanges) {
     if (!(splitsChanges instanceof SplitsAddition)) {
       throw new UnsupportedOperationException(
           String.format("The SplitChange type of %s is not supported.", splitsChanges.getClass()));
     }
 
     LOG.debug("Handling split change {}", splitsChanges);
-    for (YashanDBSourceSplit split : splitsChanges.splits()) {
+    for (SourceSplitBase split : splitsChanges.splits()) {
       if (split.isSnapshotSplit()) {
-        //                snapshotSplits.add(split.asSnapshotSplit());
-        // TODO:
+        snapshotSplits.add(split.asSnapshotSplit());
       } else {
         streamSplits.add(split.asStreamSplit());
       }
@@ -112,10 +114,12 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
   private ChangeEventRecords pollSplitRecords() throws InterruptedException, SQLException {
     Iterator<SourceRecords> dataIt = null;
     if (this.currentFetcher == null) {
-      if (this.streamSplits.size() > 0) {
+      if (!this.streamSplits.isEmpty()) {
         System.out.println("提交submitStreamSplit");
         YashanDBStreamSplit nextSplit = this.streamSplits.poll();
         this.submitStreamSplit(nextSplit);
+      } else if (!snapshotSplits.isEmpty()) {
+        submitSnapshotSplit(snapshotSplits.poll());
       } else {
         LOG.info("No available split to read.");
       }
@@ -133,20 +137,23 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
       if (dataIt != null) {
         // first fetch data of snapshot split, return and emit the records of snapshot split
         ChangeEventRecords records;
+        // 有发派的流式split
         if (context.isHasAssignedStreamSplit()) {
           records = forNewAddedTableFinishedSplit(currentSplitId, dataIt);
           closeScanFetcher();
           closeStreamFetcher();
         } else {
           records = forRecords(dataIt);
-          // TODO:
-          //                    SnapshotSplit nextSplit = snapshotSplits.poll();
-          //                    if (nextSplit != null) {
-          //                        checkState(reusedScanFetcher != null);
-          //                        submitSnapshotSplit(nextSplit);
-          //                    } else {
-          //                        closeScanFetcher();
-          //                    }
+          // 发送新的snapshot
+          YashanDBSnapshotSplit nextSplit = snapshotSplits.poll();
+          if (nextSplit != null) {
+            if (reusedScanFetcher == null) {
+              throw new IllegalStateException();
+            }
+            submitSnapshotSplit(nextSplit);
+          } else {
+            closeScanFetcher();
+          }
         }
         return records;
       } else {
@@ -156,16 +163,14 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
       // (3) switch to snapshot split reading if there are newly added snapshot splits
       dataIt = currentFetcher.pollSplitRecords();
       if (dataIt != null) {
-        // TODO:
-        System.out.println("source split reader 读取数据");
+        //        System.out.println("source split reader 读取数据");
         // try to switch to read snapshot split if there are new added snapshot
-        //                SnapshotSplit nextSplit = snapshotSplits.poll();
-        //                if (nextSplit != null) {
-        //                    closeStreamFetcher();
-        //                    LOG.info("It's turn to switch next fetch reader to snapshot split
-        // reader");
-        //                    submitSnapshotSplit(nextSplit);
-        //                }
+        YashanDBSnapshotSplit nextSplit = snapshotSplits.poll();
+        if (nextSplit != null) {
+          closeStreamFetcher();
+          LOG.info("It's turn to switch next fetch reader to snapshot split reader");
+          submitSnapshotSplit(nextSplit);
+        }
         return ChangeEventRecords.forRecords(STREAM_SPLIT_ID, dataIt);
       } else {
         // null will be returned after receiving suspend stream event
@@ -212,18 +217,17 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     }
   }
 
-  //    private void submitSnapshotSplit(SnapshotSplit snapshotSplit) {
-  //        currentSplitId = snapshotSplit.splitId();
-  //        currentFetcher = getScanFetcher();
-  //        FetchTask<SourceSplitBase> fetchTask = dataSourceDialect.createFetchTask(snapshotSplit);
-  //        ((AbstractScanFetchTask) fetchTask).setSnapshotPhaseHooks(snapshotHooks);
-  //        currentFetcher.submitTask(fetchTask);
-  //    }
+  private void submitSnapshotSplit(YashanDBSnapshotSplit snapshotSplit) throws SQLException {
+    currentSplitId = snapshotSplit.splitId();
+    currentFetcher = getScanFetcher();
+    FetchTask<SourceSplitBase> fetchTask = new YashanDBScanFetchTask(snapshotSplit);
+    currentFetcher.submitTask(fetchTask);
+  }
 
   private void submitStreamSplit(YashanDBStreamSplit streamSplit) throws SQLException {
     currentSplitId = streamSplit.splitId();
     currentFetcher = getStreamFetcher();
-    FetchTask<YashanDBSourceSplit> fetchTask = new YashanDBStreamFetchTask(streamSplit);
+    FetchTask<SourceSplitBase> fetchTask = new YashanDBStreamFetchTask(streamSplit);
     currentFetcher.submitTask(fetchTask);
   }
 

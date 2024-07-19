@@ -230,7 +230,7 @@ public class YashanDBSourceBuilder<T> {
     return new YashanDBIncrementalSource<T>(configFactory, dialect, deserializer);
   }
 
-  public static YashanDBSourceBuilder newBuilder() {
+  public static <T> YashanDBSourceBuilder<T> newBuilder() {
     return new YashanDBSourceBuilder<>();
   }
 }

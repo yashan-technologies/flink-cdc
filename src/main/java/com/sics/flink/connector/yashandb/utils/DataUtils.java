@@ -29,6 +29,31 @@ public class DataUtils {
     return days + " " + hours + ":" + minutes + ":" + seconds;
   }
 
+  public static long intervalDayToLong(String intervalDay) {
+    // 将微秒转换为 Duration 对象
+    String[] parts = intervalDay.split(" ");
+    int days = Integer.parseInt(parts[0]);
+    String[] timeParts = parts[1].split(":");
+    int hours = Integer.parseInt(timeParts[0]);
+    int minutes = Integer.parseInt(timeParts[1]);
+    String[] secondsParts = timeParts[2].split("\\.");
+    int seconds = Integer.parseInt(secondsParts[0]);
+    int milliseconds = Integer.parseInt(secondsParts[1]);
+    return days * 24 * 60 * 60 * 1000L
+        + hours * 60 * 60 * 1000L
+        + minutes * 60 * 1000L
+        + seconds * 1000L
+        + milliseconds;
+  }
+
+  public static long intervalYearToLong(String intervalYear) {
+    // 将微秒转换为 Duration 对象
+    String[] parts = intervalYear.split("-");
+    int years = Integer.parseInt(parts[0]);
+    int months = Integer.parseInt(parts[1]);
+    return years * 12 * 2629746000L + months * 2629746000L;
+  }
+
   public static String longToIntervalYear(long totalMicroseconds) {
     // 将毫秒转换为年和月
     // 这里假设1年=365.25天，用于考虑闰年的影响

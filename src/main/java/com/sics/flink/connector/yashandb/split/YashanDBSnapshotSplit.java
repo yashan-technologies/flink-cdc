@@ -6,7 +6,7 @@ import javax.annotation.Nullable;
 import org.apache.flink.table.catalog.TableChange;
 import org.apache.flink.table.types.logical.RowType;
 
-public class YashanDBSnapshotSplit extends YashanDBSourceSplit {
+public class YashanDBSnapshotSplit extends SourceSplitBase {
 
   private final TableId tableId;
   private final RowType splitKeyType;

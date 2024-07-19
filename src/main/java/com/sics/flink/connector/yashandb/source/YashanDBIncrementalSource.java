@@ -5,14 +5,13 @@ import com.sics.flink.connector.yashandb.config.YashanDBSourceConfigFactory;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.source.assigner.SplitAssigner;
 import com.sics.flink.connector.yashandb.source.assigner.StreamSplitAssigner;
-import com.sics.flink.connector.yashandb.source.deserialization.JsonYstreamDeserializationSchema;
 import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
 import com.sics.flink.connector.yashandb.source.reader.IncrementalSourceReaderContext;
 import com.sics.flink.connector.yashandb.source.reader.IncrementalSourceSplitReader;
 import com.sics.flink.connector.yashandb.source.reader.YashanDBEmitRecorder;
 import com.sics.flink.connector.yashandb.split.SourceRecords;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
-import com.sics.flink.connector.yashandb.split.YashanDBSourceSplit;
 import java.util.function.Supplier;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.connector.source.Boundedness;
@@ -28,7 +27,7 @@ import org.apache.flink.core.io.SimpleVersionedSerializer;
 import org.apache.flink.util.FlinkRuntimeException;
 
 public class YashanDBIncrementalSource<T>
-    implements Source<T, YashanDBSourceSplit, StreamPendingSplitsState>, ResultTypeQueryable<T> {
+    implements Source<T, SourceSplitBase, StreamPendingSplitsState>, ResultTypeQueryable<T> {
 
   private static final long serialVersionUID = 1L;
 
@@ -48,7 +47,7 @@ public class YashanDBIncrementalSource<T>
     this.sourceSplitSerializer = new SourceSplitSerializer();
   }
 
-  public static YashanDBSourceBuilder newBuilder() {
+  public static <T> YashanDBSourceBuilder<T> newBuilder() {
     return new YashanDBSourceBuilder<>();
   }
 
@@ -63,8 +62,8 @@ public class YashanDBIncrementalSource<T>
   }
 
   @Override
-  public SplitEnumerator<YashanDBSourceSplit, StreamPendingSplitsState> restoreEnumerator(
-      SplitEnumeratorContext<YashanDBSourceSplit> enumContext, StreamPendingSplitsState checkpoint)
+  public SplitEnumerator<SourceSplitBase, StreamPendingSplitsState> restoreEnumerator(
+      SplitEnumeratorContext<SourceSplitBase> enumContext, StreamPendingSplitsState checkpoint)
       throws Exception {
     YashanDBSourceConfig config = configFactory.create(0);
     final SplitAssigner splitAssigner;
@@ -82,8 +81,8 @@ public class YashanDBIncrementalSource<T>
   }
 
   @Override
-  public SplitEnumerator<YashanDBSourceSplit, StreamPendingSplitsState> createEnumerator(
-      SplitEnumeratorContext<YashanDBSourceSplit> splitEnumeratorContext) throws Exception {
+  public SplitEnumerator<SourceSplitBase, StreamPendingSplitsState> createEnumerator(
+      SplitEnumeratorContext<SourceSplitBase> splitEnumeratorContext) throws Exception {
     YashanDBSourceConfig config = configFactory.create(0);
     final SplitAssigner splitAssigner;
     if (!config.getStartupOptions().isStreamOnly()) {
@@ -125,8 +124,8 @@ public class YashanDBIncrementalSource<T>
                 config,
                 incrementalSourceReaderContext);
 
-    YashanDBEmitRecorder<String> yashanDBEmitRecorder =
-        new YashanDBEmitRecorder<>(new JsonYstreamDeserializationSchema());
+    YashanDBEmitRecorder<T> yashanDBEmitRecorder =
+        new YashanDBEmitRecorder<>(deserializationSchema);
 
     return new YashanDBSourceReader(
         elementsQueue,

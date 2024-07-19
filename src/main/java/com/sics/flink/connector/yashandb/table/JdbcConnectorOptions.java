@@ -36,6 +36,18 @@ public class JdbcConnectorOptions {
           .noDefaultValue()
           .withDescription("The JDBC database URL.");
 
+  public static final ConfigOption<String> HOSTNAME =
+      ConfigOptions.key("hostname")
+          .stringType()
+          .noDefaultValue()
+          .withDescription("IP address or hostname of the database server.");
+
+  public static final ConfigOption<Integer> PORT =
+      ConfigOptions.key("port")
+          .intType()
+          .defaultValue(1521)
+          .withDescription("Integer port number of the Oracle database server.");
+
   public static final ConfigOption<String> TABLE_NAME =
       ConfigOptions.key("table-name")
           .stringType()

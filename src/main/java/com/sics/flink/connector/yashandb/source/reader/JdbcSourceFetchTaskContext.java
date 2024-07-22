@@ -2,13 +2,15 @@ package com.sics.flink.connector.yashandb.source.reader;
 
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
+import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.source.reader.external.FetchTask;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.table.JdbcConnectorOptions;
-import com.sics.flink.connector.yashandb.utils.YashanDBUtils;
-import com.sics.ystream.metadata.TableId;
+import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
+import com.sics.ystream.result.Position;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Struct;
@@ -27,7 +29,7 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
 
   public JdbcSourceFetchTaskContext(YashanDBSourceConfig sourceConfig) throws SQLException {
     this.sourceConfig = sourceConfig;
-    this.connection = YashanDBUtils.createConnecion(sourceConfig);
+    this.connection = YashanDBQueryUtils.createConnecion(sourceConfig);
   }
 
   @Override
@@ -58,8 +60,8 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
   }
 
   @Override
-  public String getStreamOffset(SourceRecord record) {
-    return record.getScn();
+  public Position getStreamOffset(SourceRecord record) {
+    return record.getPosition();
   }
 
   @Override

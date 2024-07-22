@@ -2,6 +2,7 @@ package com.sics.flink.connector.yashandb.source.assigner;
 
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
+import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
@@ -14,7 +15,7 @@ import org.apache.flink.api.common.state.CheckpointListener;
 public interface SplitAssigner {
 
   /** Called to open the assigner to acquire any resources, like threads or network connections. */
-  void open();
+  void open() throws SQLException;
 
   /**
    * Gets the next split.
@@ -95,5 +96,5 @@ public interface SplitAssigner {
    * Called to close the assigner, in case it holds on to any resources, like threads or network
    * connections.
    */
-  void close();
+  void close() throws SQLException;
 }

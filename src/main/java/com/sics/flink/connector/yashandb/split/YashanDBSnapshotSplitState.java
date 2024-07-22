@@ -12,9 +12,9 @@ public class YashanDBSnapshotSplitState extends SourceSplitState {
     return new YashanDBSnapshotSplit(
         snapshotSplit.asSnapshotSplit().getTableId(),
         snapshotSplit.splitId(),
-        snapshotSplit.getSplitKeyType(),
+        snapshotSplit.getSplitColumn(),
         snapshotSplit.getSplitStart(),
         snapshotSplit.getSplitEnd(),
-        snapshotSplit.getTableSchemas());
+        snapshotSplit.getTableSchema());
   }
 }

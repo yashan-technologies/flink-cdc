@@ -6,7 +6,7 @@ import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
-import com.sics.flink.connector.yashandb.utils.YashanDBUtils;
+import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Optional;
@@ -119,7 +119,7 @@ public class StreamSplitAssigner implements SplitAssigner {
     switch (startupOptions.startupMode) {
       case LATEST_OFFSET:
         try {
-          startingOffset = YashanDBUtils.displayCurrentScn(sourceConfig);
+          startingOffset = YashanDBQueryUtils.displayCurrentScn(sourceConfig);
         } catch (FlinkException e) {
           LOG.error("query current scn error", e);
           throw new FlinkRuntimeException(e);
@@ -134,6 +134,6 @@ public class StreamSplitAssigner implements SplitAssigner {
         throw new IllegalStateException("Unsupported startup mode " + startupOptions.startupMode);
     }
 
-    return new YashanDBStreamSplit(STREAM_SPLIT_ID, startingOffset, new HashMap<>());
+    return new YashanDBStreamSplit(STREAM_SPLIT_ID, startingOffset, null);
   }
 }

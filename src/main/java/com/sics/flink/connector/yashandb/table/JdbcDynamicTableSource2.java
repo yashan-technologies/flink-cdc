@@ -29,7 +29,7 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SPLIT
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SPLIT_KEY_EVEN_DISTRIBUTION_FACTOR_UPPER_BOUND;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
-import com.sics.flink.connector.yashandb.converter.RowDataYstreamDeserializeSchema;
+import com.sics.flink.connector.yashandb.source.deserialization.RowDataYstreamDeserializeSchema;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;

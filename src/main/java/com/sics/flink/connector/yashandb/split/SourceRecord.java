@@ -1,39 +1,66 @@
 package com.sics.flink.connector.yashandb.split;
 
-import com.sics.ystream.metadata.TableId;
-import com.sics.ystream.metadata.TableMetadata;
-import com.sics.ystream.result.YstreamLcrInterface;
+import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.metadata.TableSchema;
+import com.sics.flink.connector.yashandb.source.record.ChangeEvent;
+import com.sics.ystream.result.Position;
 
 public class SourceRecord {
   private TableId tableId;
-  private String scn;
 
-  private boolean isDataChangeEvent = true;
-  private YstreamLcrInterface ystreamLcr;
-  private TableMetadata tableMetadata;
+  private final boolean isDataChangeEvent = true;
+  private TableSchema tableSchema;
 
-  public SourceRecord(YstreamLcrInterface ystreamLcr, TableMetadata tableMetadata) {
-    this.ystreamLcr = ystreamLcr;
-    this.tableMetadata = tableMetadata;
+  private Operation op;
+  private Position position;
+  private ChangeEvent changeEvent;
+
+  public SourceRecord(
+      TableId tableId,
+      TableSchema tableSchema,
+      Operation op,
+      Position position,
+      ChangeEvent changeEvent) {
+    this.tableId = tableId;
+    this.tableSchema = tableSchema;
+    this.op = op;
+    this.position = position;
+    this.changeEvent = changeEvent;
   }
 
   public TableId getTableId() {
     return tableId;
   }
 
-  public String getScn() {
-    return scn;
-  }
-
   public boolean isDataChangeEvent() {
     return isDataChangeEvent;
   }
 
-  public YstreamLcrInterface getYstreamLcr() {
-    return ystreamLcr;
+  public TableSchema getTableSchema() {
+    return tableSchema;
   }
 
-  public TableMetadata getTableMetadata() {
-    return tableMetadata;
+  public Operation getOp() {
+    return op;
+  }
+
+  public Position getPosition() {
+    return position;
+  }
+
+  public ChangeEvent getChangeEvent() {
+    return changeEvent;
+  }
+
+  @Override
+  public String toString() {
+    return "SourceRecord{" +
+            "tableId=" + tableId +
+            ", isDataChangeEvent=" + isDataChangeEvent +
+            ", tableSchema=" + tableSchema +
+            ", op=" + op +
+            ", position=" + position +
+            ", changeEvent=" + changeEvent +
+            '}';
   }
 }

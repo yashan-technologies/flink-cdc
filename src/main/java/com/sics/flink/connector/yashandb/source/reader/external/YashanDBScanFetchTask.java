@@ -1,5 +1,7 @@
 package com.sics.flink.connector.yashandb.source.reader.external;
 
+import com.sics.flink.connector.yashandb.source.reader.JdbcSourceFetchTaskContext;
+import com.sics.flink.connector.yashandb.source.ystream.SnapshotReadTask;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import java.sql.SQLException;
 import org.slf4j.Logger;
@@ -21,6 +23,11 @@ public class YashanDBScanFetchTask implements FetchTask {
     // 生成低水位线：（最低的scn）,并发送处理
 
     // 执行全量查询任务
+    taskRunning = true;
+    SnapshotReadTask readTask = new SnapshotReadTask(context.getSourceConfig(), snapshotSplit);
+    readTask.init();
+    readTask.execute((JdbcSourceFetchTaskContext) context);
+    taskRunning = false;
 
     // 生成高水位线：（最高的scn）, 并发送处理
     // TODO: 以最高的水位线来做checkpoints处理？

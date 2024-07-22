@@ -1,13 +1,21 @@
 package com.sics.flink.connector.yashandb.source.ystream;
 
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
+import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.source.reader.JdbcSourceFetchTaskContext;
+import com.sics.flink.connector.yashandb.source.record.DmlChangeEvent;
+import com.sics.flink.connector.yashandb.source.record.MetadataChangeEvent;
+import com.sics.flink.connector.yashandb.source.record.YstreamRecord;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
+import com.sics.flink.connector.yashandb.split.Operation;
 import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.ystream.YstreamClientBoot;
 import com.sics.ystream.conf.YstreamConfig;
 import com.sics.ystream.exception.YstreamException;
+import com.sics.ystream.exception.YstreamSqlException;
 import com.sics.ystream.result.LcrType;
+import com.sics.ystream.result.YstreamColumn;
 import com.sics.ystream.result.YstreamDml;
 import com.sics.ystream.result.YstreamLcrInterface;
 import com.sics.ystream.result.YstreamMetadata;
@@ -17,10 +25,11 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.apache.flink.util.FlinkException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -101,10 +110,10 @@ public class YstreamReadTask implements ReadTask {
       // 启动YStream Server。
       statement.execute(String.format(YSTREAM_START_SERVER_FORMAT, serverName));
 
-      try (YstreamClientBoot<SourceRecord> boot = YstreamClientBoot.getClient()) {
+      try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
 
         boot.open(
-            YstreamConfig.<SourceRecord>builder()
+            YstreamConfig.<YstreamRecord>builder()
                 .setHost(sourceConfig.getHostname())
                 .setPort(String.valueOf(sourceConfig.getPort()))
                 .setUser(sourceConfig.getUsername())
@@ -114,7 +123,7 @@ public class YstreamReadTask implements ReadTask {
                 .build());
         System.out.println("stasrt");
         while (!interrupted && context.isRunning()) {
-          SourceRecord next = boot.next();
+          YstreamRecord next = boot.next();
           if (next != null) {
             //                        System.out.println(next);
             processRecord(next);
@@ -136,16 +145,16 @@ public class YstreamReadTask implements ReadTask {
     }
   }
 
-  private void processRecord(SourceRecord sourceRecord)
+  private void processRecord(YstreamRecord ystreamRecord)
       throws FlinkException, InterruptedException {
-    YstreamLcrInterface ystreamLcr = sourceRecord.getYstreamLcr();
-    LcrType lcrType = sourceRecord.getYstreamLcr().getLcrType();
+    YstreamLcrInterface ystreamLcr = ystreamRecord.getYstreamLcrInterface();
+    LcrType lcrType = ystreamRecord.getYstreamLcrInterface().getLcrType();
     switch (lcrType) {
       case YSTREAM_METADATA:
         System.out.println("metadata");
         LOGGER.info("lcrType: {}, ystreamLcr: {}", lcrType, ystreamLcr);
         if (ystreamLcr instanceof YstreamMetadata) {
-          handleYstreamMetadata((YstreamMetadata) ystreamLcr, sourceRecord);
+          handleYstreamMetadata((YstreamMetadata) ystreamLcr, ystreamRecord);
         } else {
           throw new FlinkException(
               "not support lcrType: "
@@ -171,7 +180,11 @@ public class YstreamReadTask implements ReadTask {
         break;
       case YSTREAM_DML:
         if (ystreamLcr instanceof YstreamDml) {
-          handleYstreamDml((YstreamDml) ystreamLcr, sourceRecord);
+          try {
+            handleYstreamDml((YstreamDml) ystreamLcr, ystreamRecord);
+          } catch (YstreamSqlException e) {
+            throw new FlinkException(e);
+          }
         } else {
           throw new FlinkException(
               "not support lcrType: "
@@ -185,10 +198,71 @@ public class YstreamReadTask implements ReadTask {
     }
   }
 
-  private void handleYstreamDml(YstreamDml dml, SourceRecord record) {
+  private void handleYstreamDml(YstreamDml dml, YstreamRecord record) throws YstreamSqlException {
     String transactionId = String.valueOf(dml.getTransactionId());
     Transaction transaction = transactionCache.get(transactionId);
-    transaction.getEvents().add(record);
+    TableId tableId = new TableId(dml.getTableId().getSchema(), dml.getTableId().getTable());
+    List<YstreamColumn> newColumns =
+        dml.getNewValues().getColumns().stream()
+            .sorted(Comparator.comparing(YstreamColumn::getColId))
+            .collect(Collectors.toList());
+    List<YstreamColumn> oldColumns =
+        dml.getOldValues().getColumns().stream()
+            .sorted(Comparator.comparing(YstreamColumn::getColId))
+            .collect(Collectors.toList());
+    int size = record.getTableMetadata().getColumns().size();
+    DmlChangeEvent dmlChangeEvent = null;
+    Object[] newValues;
+    Object[] oldValues;
+    switch (dml.getDmlType()) {
+      case INSERT:
+        newValues = new Object[size];
+        for (int i = 0; i < newColumns.size(); i++) {
+          Object data = newColumns.get(i).getData();
+          newValues[i] = data;
+        }
+        dmlChangeEvent = new DmlChangeEvent(Operation.DML_I, newValues, null);
+        break;
+      case UPDATE:
+        newValues = new Object[size];
+        Map<Integer,Object> colDataMap  =new HashMap<>();
+        for (YstreamColumn column: newColumns
+             ) {
+          colDataMap.put(column.getColId(), column.getData());
+        }
+        oldValues = new Object[size];
+        for (int i = 0; i < oldColumns.size(); i++) {
+          YstreamColumn column = oldColumns.get(i);
+          Object data = column.getData();
+          oldValues[i] = data;
+          Object newData = colDataMap.get(column.getColId());
+          if (newData == null){
+            newValues[i] = data;
+          }else {
+            newValues[i] = newData;
+          }
+        }
+        dmlChangeEvent = new DmlChangeEvent(Operation.DML_U, newValues, oldValues);
+        break;
+      case DELETE:
+        oldValues = new Object[size];
+        for (int i = 0; i < oldColumns.size(); i++) {
+          Object data = oldColumns.get(i).getData();
+          oldValues[i] = data;
+        }
+        dmlChangeEvent = new DmlChangeEvent(Operation.DML_D, null, oldValues);
+        break;
+      case CHUNK:
+        // TODO:
+    }
+    SourceRecord sourceRecord =
+        new SourceRecord(
+            tableId,
+            TableSchema.of(tableId, record.getTableMetadata()),
+            dmlChangeEvent.getOp(),
+            dml.getPosition(),
+            dmlChangeEvent);
+    transaction.getEvents().add(sourceRecord);
   }
 
   private void handleYstreamXactBegin(YstreamXactBegin ystreamLcr) {
@@ -197,9 +271,26 @@ public class YstreamReadTask implements ReadTask {
     transactionCache.put(transactionId, transaction);
   }
 
-  private void handleYstreamMetadata(YstreamMetadata ystreamLcr, SourceRecord sourceRecord)
+  private void handleYstreamMetadata(YstreamMetadata ystreamLcr, YstreamRecord record)
       throws InterruptedException {
     // 元数据信息，直接发送
+    TableId tableId =
+        new TableId(ystreamLcr.getTableId().getSchema(), ystreamLcr.getTableId().getTable());
+    MetadataChangeEvent metadataChangeEvent =
+        new MetadataChangeEvent(
+            tableId,
+            ystreamLcr.isUpdate(),
+            ystreamLcr.getCharset(),
+            ystreamLcr.getNationalCharset(),
+            ystreamLcr.getColumnMetadatas());
+    SourceRecord sourceRecord =
+        new SourceRecord(
+            tableId,
+            TableSchema.of(tableId, record.getTableMetadata()),
+            Operation.METADATA,
+            // YstreamMetadata does not have a position
+            null,
+            metadataChangeEvent);
     this.context.getQueue().put(new DataChangeEvent(sourceRecord));
   }
 
@@ -210,12 +301,11 @@ public class YstreamReadTask implements ReadTask {
       LOGGER.trace("Transaction {} not found, commit skipped.", transactionId);
       return;
     }
-    Iterator<SourceRecord> iterator = transaction.getEvents().iterator();
-    while (iterator.hasNext()) {
+    for (SourceRecord sourceRecord : transaction.getEvents()) {
       if (!context.isRunning()) {
         break;
       }
-      SourceRecord record = iterator.next();
+      SourceRecord record = sourceRecord;
       this.context.getQueue().put(new DataChangeEvent(record));
     }
   }

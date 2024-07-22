@@ -1,11 +1,11 @@
 package com.sics.flink.connector.yashandb.source.reader.external;
 
+import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.flink.connector.yashandb.split.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
-import com.sics.ystream.metadata.TableId;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,6 +20,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import javax.annotation.Nullable;
+
+import com.sics.ystream.result.Position;
 import org.apache.flink.shaded.guava31.com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
@@ -174,7 +176,7 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
   private boolean shouldEmit(SourceRecord sourceRecord) {
     if (taskContext.isDataChangeRecord(sourceRecord)) {
       TableId tableId = taskContext.getTableId(sourceRecord);
-      String position = taskContext.getStreamOffset(sourceRecord);
+      Position position = taskContext.getStreamOffset(sourceRecord);
       if (hasEnterPureStreamPhase(tableId, position)) {
         return true;
       }
@@ -185,7 +187,7 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
     return true;
   }
 
-  private boolean hasEnterPureStreamPhase(TableId tableId, String position) {
+  private boolean hasEnterPureStreamPhase(TableId tableId, Position position) {
     if (pureStreamPhaseTables.contains(tableId)) {
       return true;
     }
@@ -212,9 +214,10 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
     Map<TableId, String> tableIdOffsetPositionMap = new HashMap<>();
     // startup mode which is stream only
     if (taskContext.getSourceConfig().getStartupOptions().isStreamOnly()) {
-      for (TableId tableId : currentStreamSplit.getTableSchemas().keySet()) {
-        tableIdOffsetPositionMap.put(tableId, currentStreamSplit.getStartScn());
-      }
+      // TODO:
+//      for (TableId tableId : currentStreamSplit.getTableSchemas().keySet()) {
+//        tableIdOffsetPositionMap.put(tableId, currentStreamSplit.getStartScn());
+//      }
     }
     // startup mode which includes snapshot phase
     else {

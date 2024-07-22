@@ -1,24 +1,26 @@
-package com.sics.flink.connector.yashandb.converter;
+package com.sics.flink.connector.yashandb.source.deserialization;
 
-import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
+import com.sics.flink.connector.yashandb.converter.DeserializationConverterFactory;
+import com.sics.flink.connector.yashandb.source.record.ChangeEvent;
+import com.sics.flink.connector.yashandb.source.record.DmlChangeEvent;
+import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.ystream.exception.YstreamException;
 import com.sics.ystream.metadata.TableMetadata;
 import com.sics.ystream.result.DmlType;
-import com.sics.ystream.result.LcrType;
 import com.sics.ystream.result.YstreamColumn;
 import com.sics.ystream.result.YstreamColumns;
 import com.sics.ystream.result.YstreamDml;
 import com.sics.ystream.result.YstreamLcrInterface;
-import com.sics.ystream.result.YstreamXactBegin;
-import java.util.Comparator;
+
 import java.util.List;
-import java.util.stream.Collectors;
+
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.table.types.logical.RowType;
 import org.apache.flink.types.RowKind;
 import org.apache.flink.util.Collector;
+import org.apache.flink.util.FlinkException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,59 +43,32 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
   }
 
   @Override
-  public void deserialize(
-      YstreamLcrInterface lcr, TableMetadata tableMetadata, Collector<RowData> out)
+  public void deserialize(SourceRecord record, Collector<RowData> out)
       throws Exception {
-    LcrType lcrType = lcr.getLcrType();
-    switch (lcrType) {
-      case YSTREAM_DDL:
+    switch (record.getOp()) {
+      case DDL:
         throw new UnsupportedOperationException("No support DDL");
-      case YSTREAM_DML:
-        if (lcr instanceof YstreamDml) {
-          YstreamDml dml = (YstreamDml) lcr;
-          DmlType dmlType = ((YstreamDml) lcr).getDmlType();
-          System.out.println("dmlType");
-          switch (dmlType) {
-            case INSERT:
-              GenericRowData rowData = extractAfterRow(dml);
-              rowData.setRowKind(RowKind.INSERT);
-              out.collect(rowData);
-              break;
-            case DELETE:
-              GenericRowData delete = extractBeforeRow(dml);
-              delete.setRowKind(RowKind.DELETE);
-              out.collect(delete);
-              break;
-            case UPDATE:
-              GenericRowData beforeRow = extractBeforeRow(dml);
-              beforeRow.setRowKind(RowKind.UPDATE_BEFORE);
-              out.collect(beforeRow);
-              GenericRowData afterRow = extractAfterRow(dml);
-              afterRow.setRowKind(RowKind.UPDATE_AFTER);
-              out.collect(afterRow);
-              break;
-            case CHUNK:
-            default:
-              throw new IllegalArgumentException("Ystream dmlType type: " + dmlType);
-          }
-        } else {
-          throw new IllegalArgumentException(
-              "Ystream type: " + lcrType + " , but lcr ! instanceof YstreamXactBegin");
-        }
+      case DML_I:
+        GenericRowData rowData = extractAfterRow(record);
+        rowData.setRowKind(RowKind.INSERT);
+        out.collect(rowData);
         break;
-      case YSTREAM_XACT:
-        if (lcr instanceof YstreamXactBegin) {
-          //                    System.out.println(lcr);
-          //                    return new YstreamEvent(lcrType, lcr.getTransactionId(),
-          // ((YstreamXactBegin) lcr).getXactType());
-        } else {
-          throw new IllegalArgumentException(
-              "Ystream type: " + lcrType + " , but lcr ! instanceof YstreamXactBegin");
-        }
-      case YSTREAM_CHUNK:
-      case YSTREAM_METADATA:
+      case DML_U:
+        GenericRowData updateBefore = extractBeforeRow(record);
+        updateBefore.setRowKind(RowKind.UPDATE_BEFORE);
+        out.collect(updateBefore);
+        GenericRowData updateAfter = extractAfterRow(record);
+        updateAfter.setRowKind(RowKind.UPDATE_AFTER);
+        out.collect(updateAfter);
+        break;
+      case DML_D:
+        GenericRowData delete = extractBeforeRow(record);
+        delete.setRowKind(RowKind.DELETE);
+        out.collect(delete);
+        break;
+      case CHUNK:
       default:
-        LOG.info("other record, skip :{}", lcr);
+        LOG.info("other record, skip :{}", record.getOp());
     }
   }
 
@@ -135,38 +110,38 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
     return rowData;
   }
 
-  private GenericRowData extractAfterRow(YstreamDml dml) throws Exception {
-    YstreamColumns newValues = dml.getNewValues();
-    int columnCount = newValues.getColumnCount();
-    GenericRowData rowData = new GenericRowData(columnCount);
-    List<YstreamColumn> columns =
-        newValues.getColumns().stream()
-            .filter(ystreamColumn -> !ystreamColumn.getColumn().isDeleted())
-            .sorted(Comparator.comparing(YstreamColumn::getColId))
-            .collect(Collectors.toList());
-    for (int i = 0; i < columnCount; i++) {
-      YstreamColumn ystreamColumn = columns.get(i);
-      Object data = converters[i].convert(ystreamColumn.getData());
-      rowData.setField(i, data);
+  private GenericRowData extractAfterRow(SourceRecord dml) throws Exception {
+    ChangeEvent changeEvent = dml.getChangeEvent();
+    if (changeEvent instanceof DmlChangeEvent){
+      DmlChangeEvent dmlChangeEvent = (DmlChangeEvent) changeEvent;
+      Object[] newValues = dmlChangeEvent.getNewValues();
+      int length = newValues.length;
+      GenericRowData rowData = new GenericRowData(length);
+      for (int i = 0; i < length; i++) {
+        Object data = converters[i].convert(newValues[i]);
+        rowData.setField(i, data);
+      }
+      return rowData;
+    } else {
+      throw new FlinkException(" error reason that is dml class is :"+changeEvent.getClass().getName());
     }
-    return rowData;
   }
 
-  private GenericRowData extractBeforeRow(YstreamDml dml) throws Exception {
-    YstreamColumns oldValues = dml.getOldValues();
-    int columnCount = oldValues.getColumnCount();
-    GenericRowData rowData = new GenericRowData(columnCount);
-    List<YstreamColumn> columns =
-        oldValues.getColumns().stream()
-            .filter(ystreamColumn -> !ystreamColumn.getColumn().isDeleted())
-            .sorted(Comparator.comparing(YstreamColumn::getColId))
-            .collect(Collectors.toList());
-    for (int i = 0; i < columnCount; i++) {
-      YstreamColumn ystreamColumn = columns.get(i);
-      Object data = ystreamColumn.getData();
-      rowData.setField(i, data);
+  private GenericRowData extractBeforeRow(SourceRecord dml) throws Exception {
+    ChangeEvent changeEvent = dml.getChangeEvent();
+    if (changeEvent instanceof DmlChangeEvent){
+      DmlChangeEvent dmlChangeEvent = (DmlChangeEvent) changeEvent;
+      Object[] oldValues = dmlChangeEvent.getOldValues();
+      int length = oldValues.length;
+      GenericRowData rowData = new GenericRowData(length);
+      for (int i = 0; i < length; i++) {
+        Object data = converters[i].convert(oldValues[i]);
+        rowData.setField(i, data);
+      }
+      return rowData;
+    } else {
+      throw new FlinkException(" error reason that is dml class is :"+changeEvent.getClass().getName());
     }
-    return rowData;
   }
 
   @Override

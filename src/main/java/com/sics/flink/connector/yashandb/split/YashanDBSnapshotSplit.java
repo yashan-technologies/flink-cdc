@@ -1,56 +1,56 @@
 package com.sics.flink.connector.yashandb.split;
 
-import com.sics.ystream.metadata.TableId;
-import java.util.Map;
+import com.sics.flink.connector.yashandb.metadata.TableColumn;
+import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import javax.annotation.Nullable;
-import org.apache.flink.table.catalog.TableChange;
-import org.apache.flink.table.types.logical.RowType;
 
 public class YashanDBSnapshotSplit extends SourceSplitBase {
 
   private final TableId tableId;
-  private final RowType splitKeyType;
-  private final Map<TableId, TableChange> tableSchemas;
+  private final TableSchema tableSchema;
 
-  @Nullable private final Object[] splitStart;
-  @Nullable private final Object[] splitEnd;
+  private final TableColumn splitColumn;
+
+  @Nullable private final Object splitStart;
+  @Nullable private final Object splitEnd;
   /** The high watermark is not null when the split read finished. */
   @Nullable transient byte[] serializedFormCache;
 
   public YashanDBSnapshotSplit(
       TableId tableId,
       String splitId,
-      RowType splitKeyType,
-      Object[] splitStart,
-      Object[] splitEnd,
-      Map<TableId, TableChange> tableSchemas) {
+      TableColumn splitColumn,
+      Object splitStart,
+      Object splitEnd,
+      TableSchema tableSchema) {
     super(splitId);
     this.tableId = tableId;
-    this.splitKeyType = splitKeyType;
+    this.splitColumn = splitColumn;
     this.splitStart = splitStart;
     this.splitEnd = splitEnd;
-    this.tableSchemas = tableSchemas;
+    this.tableSchema = tableSchema;
   }
 
   public TableId getTableId() {
     return tableId;
   }
 
-  public RowType getSplitKeyType() {
-    return splitKeyType;
+  public TableColumn getSplitColumn() {
+    return splitColumn;
   }
 
-  public Map<TableId, TableChange> getTableSchemas() {
-    return tableSchemas;
+  public TableSchema getTableSchema() {
+    return tableSchema;
   }
 
   @Nullable
-  public Object[] getSplitStart() {
+  public Object getSplitStart() {
     return splitStart;
   }
 
   @Nullable
-  public Object[] getSplitEnd() {
+  public Object getSplitEnd() {
     return splitEnd;
   }
 }

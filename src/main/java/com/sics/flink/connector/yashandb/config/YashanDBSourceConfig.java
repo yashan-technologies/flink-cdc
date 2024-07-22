@@ -36,7 +36,7 @@ public class YashanDBSourceConfig implements Serializable {
 
   protected final ReadableConfig readableConfig;
 
-  @Nullable private String url;
+  private String url;
 
   public YashanDBSourceConfig(
       String driverClassName,
@@ -186,7 +186,6 @@ public class YashanDBSourceConfig implements Serializable {
     return readableConfig;
   }
 
-  @Nullable
   public String getUrl() {
     return url;
   }

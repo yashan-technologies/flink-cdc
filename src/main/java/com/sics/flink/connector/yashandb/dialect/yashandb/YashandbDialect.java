@@ -2,6 +2,9 @@ package com.sics.flink.connector.yashandb.dialect.yashandb;
 
 import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
 import com.sics.flink.connector.yashandb.dialect.AbstractDialect;
+import com.sics.flink.connector.yashandb.metadata.TableColumn;
+import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
+import com.yashandb.jdbc.YasTypes;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -10,6 +13,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.flink.table.types.logical.LogicalTypeRoot;
 import org.apache.flink.table.types.logical.RowType;
+import org.apache.flink.util.FlinkRuntimeException;
 
 /** JDBC dialect for Yashandb. */
 public class YashandbDialect extends AbstractDialect {
@@ -180,5 +184,64 @@ public class YashandbDialect extends AbstractDialect {
   @Override
   public Optional<Range> timestampPrecisionRange() {
     return Optional.of(Range.of(MIN_TIMESTAMP_PRECISION, MAX_TIMESTAMP_PRECISION));
+  }
+
+  public String generateSplitQuerySql(YashanDBSnapshotSplit snapshotSplit) {
+    String columnList =
+        snapshotSplit.getTableSchema().getColumnList().stream()
+            .map(tableColumn -> quoteIdentifier(tableColumn.getColName()))
+            .collect(Collectors.joining(","));
+    StringBuilder builder = new StringBuilder();
+    builder
+        .append("SELECT ")
+        .append(columnList)
+        .append(" FROM ")
+        .append(quoteIdentifier(snapshotSplit.getTableId().getSchema()))
+        .append(".")
+        .append(quoteIdentifier(snapshotSplit.getTableId().getTable()));
+    builder.append(generateWhereClause(snapshotSplit));
+    return builder.toString();
+  }
+
+  private String generateWhereClause(YashanDBSnapshotSplit snapshotSplit) {
+    Object splitStart = snapshotSplit.getSplitStart();
+    Object splitEnd = snapshotSplit.getSplitEnd();
+    TableColumn splitColumn = snapshotSplit.getSplitColumn();
+    if (splitStart == null && splitEnd == null) {
+      return null;
+    } else if (splitStart == null) {
+      return " WHERE "
+          + quoteIdentifier(splitColumn.getColName())
+          + " <= "
+          + splitData(splitColumn, splitEnd);
+    } else if (splitEnd == null) {
+      return "WHERE "
+          + quoteIdentifier(splitColumn.getColName())
+          + " > "
+          + splitData(splitColumn, splitStart);
+    } else {
+      return "WHERE "
+          + quoteIdentifier(splitColumn.getColName())
+          + " > "
+          + splitData(splitColumn, splitStart)
+          + " AND "
+          + quoteIdentifier(splitColumn.getColName())
+          + " <= "
+          + splitData(splitColumn, splitEnd);
+    }
+  }
+
+  private String splitData(TableColumn splitColumn, Object data) {
+    Integer colType = splitColumn.getColType();
+
+    switch (colType) {
+      case YasTypes.INTEGER:
+        return data.toString();
+      case YasTypes.DECIMAL:
+      case YasTypes.BIGINT:
+        return "'" + data.toString() + "'";
+      default:
+        throw new FlinkRuntimeException("not support split data type: " + colType);
+    }
   }
 }

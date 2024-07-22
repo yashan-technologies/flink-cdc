@@ -1,5 +1,6 @@
 package com.sics.flink.connector.yashandb.source.deserialization;
 
+import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.ystream.deserializer.Deserializer;
 import com.sics.ystream.metadata.TableMetadata;
 import com.sics.ystream.result.YstreamLcrInterface;
@@ -12,7 +13,7 @@ import org.apache.flink.util.Collector;
 public interface YstreamDeserializationSchema<T> extends Deserializer<T>, ResultTypeQueryable<T> {
 
   /** 序列化ystream 数据并发送 */
-  void deserialize(YstreamLcrInterface lcr, TableMetadata tableMetadata, Collector<T> out)
+  void deserialize(SourceRecord record, Collector<T> out)
       throws Exception;
 
   /**

@@ -7,7 +7,7 @@ import org.apache.flink.util.FlinkException;
 public interface ReadTask {
   default void init() throws InterruptedException, SQLException, FlinkException {}
 
-  void execute(JdbcSourceFetchTaskContext context) throws SQLException;
+  void execute(JdbcSourceFetchTaskContext context) throws SQLException, InterruptedException;
 
   void close() throws SQLException;
 }

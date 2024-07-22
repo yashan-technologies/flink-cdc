@@ -123,6 +123,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
           //            // do not request next split when the reader is suspended
           //            requestNextSplit = false;
           //          }
+          requestNextSplit = false;
         } else {
           finishedUnackedSplits.put(sourceSplit.splitId(), sourceSplit.asSnapshotSplit());
         }

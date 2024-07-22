@@ -1,11 +1,11 @@
 package com.sics.flink.connector.yashandb.split;
 
-import com.sics.ystream.metadata.TableId;
+import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import java.util.Map;
-import org.apache.flink.table.catalog.TableChange;
 
 public class YashanDBStreamSplitState extends SourceSplitState {
-  private final Map<TableId, TableChange> tableSchemas;
+  private final Map<TableId, TableSchema> tableSchemas;
   private final String startScn;
 
   public YashanDBStreamSplitState(YashanDBStreamSplit split) {

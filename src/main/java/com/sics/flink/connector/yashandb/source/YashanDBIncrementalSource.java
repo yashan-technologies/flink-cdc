@@ -3,6 +3,8 @@ package com.sics.flink.connector.yashandb.source;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfigFactory;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
+import com.sics.flink.connector.yashandb.source.assigner.HybridSplitAssigner;
+import com.sics.flink.connector.yashandb.source.assigner.SnapshotSplitAssigner;
 import com.sics.flink.connector.yashandb.source.assigner.SplitAssigner;
 import com.sics.flink.connector.yashandb.source.assigner.StreamSplitAssigner;
 import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
@@ -24,7 +26,6 @@ import org.apache.flink.api.java.typeutils.ResultTypeQueryable;
 import org.apache.flink.connector.base.source.reader.RecordsWithSplitIds;
 import org.apache.flink.connector.base.source.reader.synchronization.FutureCompletingBlockingQueue;
 import org.apache.flink.core.io.SimpleVersionedSerializer;
-import org.apache.flink.util.FlinkRuntimeException;
 
 public class YashanDBIncrementalSource<T>
     implements Source<T, SourceSplitBase, StreamPendingSplitsState>, ResultTypeQueryable<T> {
@@ -85,10 +86,12 @@ public class YashanDBIncrementalSource<T>
       SplitEnumeratorContext<SourceSplitBase> splitEnumeratorContext) throws Exception {
     YashanDBSourceConfig config = configFactory.create(0);
     final SplitAssigner splitAssigner;
-    if (!config.getStartupOptions().isStreamOnly()) {
-      throw new FlinkRuntimeException("Failed to discover captured tables for enumerator");
-    } else {
+    if (config.getStartupOptions().isSnapshotOnly()) {
+      splitAssigner = new SnapshotSplitAssigner(config);
+    } else if (config.getStartupOptions().isStreamOnly()) {
       splitAssigner = new StreamSplitAssigner(config, dialect);
+    } else {
+      splitAssigner = new HybridSplitAssigner();
     }
     return new YashanDBIncrementalSourceEnumerator(
         splitEnumeratorContext, config, splitAssigner, getBoundedness());

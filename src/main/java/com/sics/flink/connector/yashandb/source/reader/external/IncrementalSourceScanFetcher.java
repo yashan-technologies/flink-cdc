@@ -3,6 +3,7 @@ package com.sics.flink.connector.yashandb.source.reader.external;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
+import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import java.util.Iterator;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -30,7 +31,7 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
 
   // task to read snapshot for current split
   private FetchTask<SourceSplitBase> snapshotSplitReadTask;
-  //    private SnapshotSplit currentSnapshotSplit;
+  private YashanDBSnapshotSplit currentSnapshotSplit;
 
   private static final long READER_CLOSE_TIMEOUT_SECONDS = 30L;
 
@@ -59,29 +60,27 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
 
   @Override
   public void submitTask(FetchTask<SourceSplitBase> fetchTask) {
-    //        this.snapshotSplitReadTask = fetchTask;
-    //        this.currentSnapshotSplit = fetchTask.getSplit().asSnapshotSplit();
-    //        taskContext.configure(currentSnapshotSplit);
-    //        this.queue = taskContext.getQueue();
-    //        this.hasNextElement.set(true);
-    //        this.reachEnd.set(false);
-    //
-    //        executorService.execute(
-    //                () -> {
-    //                    try {
-    //                        snapshotSplitReadTask.execute(taskContext);
-    //                    } catch (Exception e) {
-    //                        setReadException(e);
-    //                    }
-    //                });
+    this.snapshotSplitReadTask = fetchTask;
+    this.currentSnapshotSplit = fetchTask.getSplit().asSnapshotSplit();
+    taskContext.configure(currentSnapshotSplit);
+    this.queue = taskContext.getQueue();
+    this.hasNextElement.set(true);
+    this.reachEnd.set(false);
+
+    executorService.execute(
+        () -> {
+          try {
+            snapshotSplitReadTask.execute(taskContext);
+          } catch (Exception e) {
+            setReadException(e);
+          }
+        });
   }
 
   @Override
   public boolean isFinished() {
-    //        return currentSnapshotSplit == null
-    //                || (!snapshotSplitReadTask.isRunning() && !hasNextElement.get() &&
-    // reachEnd.get());
-    return true;
+    return currentSnapshotSplit == null
+        || (!snapshotSplitReadTask.isRunning() && !hasNextElement.get() && reachEnd.get());
   }
 
   @Nullable

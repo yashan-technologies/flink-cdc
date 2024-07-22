@@ -1,8 +1,9 @@
 package com.sics.flink.connector.yashandb.source;
 
+import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
-import com.sics.ystream.metadata.TableId;
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.HashMap;
@@ -62,7 +63,7 @@ public class SourceSplitSerializer
   }
 
   public static void writeTableSchemas(
-      Map<TableId, TableChange> tableSchemas, DataOutputSerializer out) throws IOException {
+          Map<TableId, TableSchema> tableSchemaMap, DataOutputSerializer out) throws IOException {
     // TODO:null
   }
 
@@ -121,7 +122,7 @@ public class SourceSplitSerializer
       in.readUTF();
       String startScn = readStartScn(in);
 
-      Map<TableId, TableChange> tableChangeMap = new HashMap<>();
+      Map<TableId, TableSchema> tableChangeMap = new HashMap<>();
       //            int totalFinishedSplitSize = finishedSplitsInfo.size();
       //            if (version >= 3) {
       //                totalFinishedSplitSize = in.readInt();

@@ -13,7 +13,7 @@ public class TestYashanDBSqlCdc {
     tableEnvironment.executeSql(
         "      create table Y_TEST5(\n"
             + "\tID DECIMAL ,\n"
-            + "\tSTR STRING,PRIMARY KEY(ID) NOT ENFORCED\n"
+            + "\tSTR STRING, PRIMARY KEY(ID) NOT ENFORCED\n"
             + ")with(\n"
             + "\t'connector' = 'yashandb',\n"
             + "\t'url'='jdbc:yasdb://192.168.8.203:2688/test',\n"
@@ -23,7 +23,7 @@ public class TestYashanDBSqlCdc {
             + "\t'password'='Cod-2022',\n"
             + "\t'schema-name'='TEST1',\n"
             + "\t'scan.startup.mode'='latest-offset',\n"
-            + "\t'table-name'='TAB1'\n"
+            + "\t'table-name'='TAB2'\n"
             + "  );\n"
             + "  ");
     tableEnvironment.executeSql("select * from Y_TEST5").print();

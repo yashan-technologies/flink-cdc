@@ -6,6 +6,7 @@ import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -64,7 +65,11 @@ public class YashanDBIncrementalSourceEnumerator
   @Override
   public void start() {
     // 启动增量源枚举器，用于流模式读取无界的source，持续运行发现机制，周期性检查split然后发送给reader
-    splitAssigner.open();
+    try {
+      splitAssigner.open();
+    } catch (SQLException e) {
+      throw new FlinkRuntimeException(e);
+    }
     // 定时调用getRegisteredReader，并将返回结果交给syncWithReaders处理。
     this.context.callAsync(
         this::discoverSplits, this::syncWithReaders, CHECK_EVENT_INTERVAL, CHECK_EVENT_INTERVAL);
@@ -187,6 +192,10 @@ public class YashanDBIncrementalSourceEnumerator
   @Override
   public void close() throws IOException {
     LOG.info("Closing enumerator...");
-    splitAssigner.close();
+    try {
+      splitAssigner.close();
+    } catch (SQLException e) {
+      throw new FlinkRuntimeException(e);
+    }
   }
 }

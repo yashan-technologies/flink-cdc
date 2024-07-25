@@ -1,7 +1,6 @@
 package com.sics.flink.connector.yashandb.source.record;
 
 import com.sics.flink.connector.yashandb.metadata.TableId;
-import com.sics.flink.connector.yashandb.split.Operation;
 import com.sics.ystream.result.YstreamColumnMetadata;
 import java.nio.charset.Charset;
 import java.util.List;

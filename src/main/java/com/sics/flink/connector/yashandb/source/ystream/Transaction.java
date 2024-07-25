@@ -1,6 +1,6 @@
 package com.sics.flink.connector.yashandb.source.ystream;
 
-import com.sics.flink.connector.yashandb.split.SourceRecord;
+import com.sics.flink.connector.yashandb.source.record.SourceRecord;
 import java.util.ArrayList;
 import java.util.List;
 

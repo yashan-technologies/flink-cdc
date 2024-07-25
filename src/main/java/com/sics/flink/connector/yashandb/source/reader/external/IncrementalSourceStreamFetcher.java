@@ -2,9 +2,9 @@ package com.sics.flink.connector.yashandb.source.reader.external;
 
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.sics.flink.connector.yashandb.metadata.TableId;
-import com.sics.flink.connector.yashandb.split.DataChangeEvent;
-import com.sics.flink.connector.yashandb.split.SourceRecord;
-import com.sics.flink.connector.yashandb.split.SourceRecords;
+import com.sics.flink.connector.yashandb.source.record.DataChangeEvent;
+import com.sics.flink.connector.yashandb.source.record.SourceRecord;
+import com.sics.flink.connector.yashandb.source.record.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import com.sics.ystream.result.Position;

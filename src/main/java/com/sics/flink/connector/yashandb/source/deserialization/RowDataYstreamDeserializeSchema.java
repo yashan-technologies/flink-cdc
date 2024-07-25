@@ -3,7 +3,7 @@ package com.sics.flink.connector.yashandb.source.deserialization;
 import com.sics.flink.connector.yashandb.converter.DeserializationConverterFactory;
 import com.sics.flink.connector.yashandb.source.record.ChangeEvent;
 import com.sics.flink.connector.yashandb.source.record.DmlChangeEvent;
-import com.sics.flink.connector.yashandb.split.SourceRecord;
+import com.sics.flink.connector.yashandb.source.record.SourceRecord;
 import com.sics.ystream.exception.YstreamException;
 import com.sics.ystream.metadata.TableMetadata;
 import com.sics.ystream.result.DmlType;

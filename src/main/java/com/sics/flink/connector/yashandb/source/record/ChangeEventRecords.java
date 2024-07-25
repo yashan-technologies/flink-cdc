@@ -1,6 +1,5 @@
-package com.sics.flink.connector.yashandb.source.reader;
+package com.sics.flink.connector.yashandb.source.record;
 
-import com.sics.flink.connector.yashandb.split.SourceRecords;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.Map;

@@ -4,6 +4,7 @@ import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfigFactory;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
+import com.sics.flink.connector.yashandb.source.record.SourceRecord;
 import java.time.Duration;
 import java.util.Properties;
 import javax.annotation.Nullable;
@@ -195,10 +196,7 @@ public class YashanDBSourceBuilder<T> {
     return this;
   }
 
-  /**
-   * The deserializer used to convert from consumed {@link
-   * com.sics.flink.connector.yashandb.split.SourceRecord}.
-   */
+  /** The deserializer used to convert from consumed {@link SourceRecord}. */
   public YashanDBSourceBuilder<T> deserializer(YstreamDeserializationSchema<T> deserializer) {
     this.deserializer = deserializer;
     return this;

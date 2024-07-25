@@ -1,6 +1,5 @@
 package com.sics.flink.connector.yashandb.source.record;
 
-import com.sics.flink.connector.yashandb.split.Operation;
 import com.sics.ystream.metadata.TableId;
 import com.sics.ystream.result.DdlType;
 import com.sics.ystream.result.ObjectType;

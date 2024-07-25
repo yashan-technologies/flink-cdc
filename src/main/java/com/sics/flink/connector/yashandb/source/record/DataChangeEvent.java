@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.split;
+package com.sics.flink.connector.yashandb.source.record;
 
 public class DataChangeEvent {
 

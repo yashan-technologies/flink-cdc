@@ -1,6 +1,6 @@
 package com.sics.flink.connector.yashandb.source.deserialization;
 
-import com.sics.flink.connector.yashandb.split.SourceRecord;
+import com.sics.flink.connector.yashandb.source.record.SourceRecord;
 import com.sics.ystream.deserializer.Deserializer;
 import org.apache.flink.annotation.PublicEvolving;
 import org.apache.flink.api.common.typeinfo.TypeInformation;

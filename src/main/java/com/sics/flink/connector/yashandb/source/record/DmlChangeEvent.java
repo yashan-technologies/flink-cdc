@@ -1,6 +1,5 @@
 package com.sics.flink.connector.yashandb.source.record;
 
-import com.sics.flink.connector.yashandb.split.Operation;
 import java.util.Arrays;
 
 public class DmlChangeEvent implements ChangeEvent {

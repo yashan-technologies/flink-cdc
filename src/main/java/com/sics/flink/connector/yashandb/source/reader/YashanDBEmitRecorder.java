@@ -1,13 +1,12 @@
 package com.sics.flink.connector.yashandb.source.reader;
 
 import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
-import com.sics.flink.connector.yashandb.split.SourceRecord;
-import com.sics.flink.connector.yashandb.split.SourceRecords;
+import com.sics.flink.connector.yashandb.source.record.SourceRecord;
+import com.sics.flink.connector.yashandb.source.record.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitState;
 import java.util.Iterator;
 import org.apache.flink.api.connector.source.SourceOutput;
 import org.apache.flink.connector.base.source.reader.RecordEmitter;
-import org.apache.flink.runtime.operators.shipping.OutputCollector;
 import org.apache.flink.util.Collector;
 import org.apache.flink.util.FlinkException;
 import org.slf4j.Logger;

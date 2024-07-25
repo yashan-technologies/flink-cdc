@@ -12,7 +12,7 @@ import com.sics.flink.connector.yashandb.source.event.StreamSplitUpdateAckEvent;
 import com.sics.flink.connector.yashandb.source.event.StreamSplitUpdateRequestEvent;
 import com.sics.flink.connector.yashandb.source.reader.IncrementalSourceReaderContext;
 import com.sics.flink.connector.yashandb.source.reader.IncrementalSourceSplitReader;
-import com.sics.flink.connector.yashandb.split.SourceRecords;
+import com.sics.flink.connector.yashandb.source.record.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.SourceSplitState;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;

@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.split;
+package com.sics.flink.connector.yashandb.source.record;
 
 public enum Operation {
   METADATA(0),
@@ -11,7 +11,7 @@ public enum Operation {
 
   private final int code;
 
-  private Operation(int code) {
+  Operation(int code) {
     this.code = code;
   }
 

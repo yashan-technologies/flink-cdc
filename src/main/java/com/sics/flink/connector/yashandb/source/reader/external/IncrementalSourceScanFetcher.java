@@ -1,9 +1,9 @@
 package com.sics.flink.connector.yashandb.source.reader.external;
 
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
-import com.sics.flink.connector.yashandb.split.DataChangeEvent;
-import com.sics.flink.connector.yashandb.split.SourceRecord;
-import com.sics.flink.connector.yashandb.split.SourceRecords;
+import com.sics.flink.connector.yashandb.source.record.DataChangeEvent;
+import com.sics.flink.connector.yashandb.source.record.SourceRecord;
+import com.sics.flink.connector.yashandb.source.record.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import java.util.ArrayList;
@@ -53,8 +53,7 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
 
   private void setReadException(Throwable throwable) {
     LOG.error(
-        String.format("Execute snapshot read task for snapshot split %s fail", "fdhjdfh"),
-        throwable);
+        "Execute snapshot read task for snapshot split {} fail", currentSnapshotSplit, throwable);
     if (readException == null) {
       readException = throwable;
     } else {

@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb.event;
+package com.sics.flink.connector.yashandb.source.event;
 
 import com.sics.ystream.result.LcrType;
 import com.sics.ystream.result.XactType;

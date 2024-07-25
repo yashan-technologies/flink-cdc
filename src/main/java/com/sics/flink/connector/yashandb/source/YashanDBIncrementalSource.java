@@ -11,7 +11,7 @@ import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeseriali
 import com.sics.flink.connector.yashandb.source.reader.IncrementalSourceReaderContext;
 import com.sics.flink.connector.yashandb.source.reader.IncrementalSourceSplitReader;
 import com.sics.flink.connector.yashandb.source.reader.YashanDBEmitRecorder;
-import com.sics.flink.connector.yashandb.split.SourceRecords;
+import com.sics.flink.connector.yashandb.source.record.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
 import java.util.function.Supplier;

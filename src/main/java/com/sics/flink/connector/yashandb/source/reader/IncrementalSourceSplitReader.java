@@ -10,7 +10,8 @@ import com.sics.flink.connector.yashandb.source.reader.external.IncrementalSourc
 import com.sics.flink.connector.yashandb.source.reader.external.IncrementalSourceStreamFetcher;
 import com.sics.flink.connector.yashandb.source.reader.external.YashanDBScanFetchTask;
 import com.sics.flink.connector.yashandb.source.reader.external.YashanDBStreamFetchTask;
-import com.sics.flink.connector.yashandb.split.SourceRecords;
+import com.sics.flink.connector.yashandb.source.record.ChangeEventRecords;
+import com.sics.flink.connector.yashandb.source.record.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;

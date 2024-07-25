@@ -1,8 +1,7 @@
-package com.sics.flink.connector.yashandb.split;
+package com.sics.flink.connector.yashandb.source.record;
 
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
-import com.sics.flink.connector.yashandb.source.record.ChangeEvent;
 import com.sics.ystream.result.Position;
 
 public class SourceRecord {

@@ -5,10 +5,13 @@ import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
+import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.apache.flink.util.FlinkException;
 import org.apache.flink.util.FlinkRuntimeException;
@@ -61,9 +64,17 @@ public class StreamSplitAssigner implements SplitAssigner {
   }
 
   @Override
+  public List<YashanDBSnapshotSplit> getFinishedSplit() {
+    return new ArrayList<>();
+  }
+
+  @Override
   public boolean waitingForFinishedSplits() {
     return false;
   }
+
+  @Override
+  public void onSplitFinished(Map<String, YashanDBSnapshotSplit> splitBaseMap) {}
 
   //    @Override
   //    public List<FinishedSnapshotSplitInfo> getFinishedSplitInfos() {
@@ -134,6 +145,6 @@ public class StreamSplitAssigner implements SplitAssigner {
         throw new IllegalStateException("Unsupported startup mode " + startupOptions.startupMode);
     }
 
-    return new YashanDBStreamSplit(STREAM_SPLIT_ID, startingOffset, null);
+    return new YashanDBStreamSplit(STREAM_SPLIT_ID, startingOffset, null, new ArrayList<>());
   }
 }

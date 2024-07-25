@@ -27,6 +27,7 @@ public class YashanDBScanFetchTask implements FetchTask {
     SnapshotReadTask readTask = new SnapshotReadTask(context.getSourceConfig(), snapshotSplit);
     readTask.init();
     readTask.execute((JdbcSourceFetchTaskContext) context);
+    snapshotSplit.setReadFinished(true);
     taskRunning = false;
 
     // 生成高水位线：（最高的scn）, 并发送处理

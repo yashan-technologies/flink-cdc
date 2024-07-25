@@ -29,11 +29,11 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SPLIT
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SPLIT_KEY_EVEN_DISTRIBUTION_FACTOR_UPPER_BOUND;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
-import com.sics.flink.connector.yashandb.source.deserialization.RowDataYstreamDeserializeSchema;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
 import com.sics.flink.connector.yashandb.source.YashanDBSourceBuilder;
+import com.sics.flink.connector.yashandb.source.deserialization.RowDataYstreamDeserializeSchema;
 import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -160,7 +160,7 @@ public class JdbcDynamicTableSource2
             .url(options.getDbURL())
             .databaseList(options.getSchemaName())
             .schemaList(options.getSchemaName())
-            .tableList("\"" + options.getSchemaName() + "\".\"" + options.getTableName() + "\"")
+            .tableList("" + options.getSchemaName() + "." + options.getTableName() + "")
             .username(options.getUsername().get())
             .password(options.getPassword().get())
             .hostname(config.get(HOSTNAME))

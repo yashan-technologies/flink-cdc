@@ -1,10 +1,14 @@
 package com.sics.flink.connector.yashandb.source.reader.external;
 
+import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
+import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.flink.connector.yashandb.split.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -12,7 +16,7 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
-import org.apache.flink.shaded.guava31.com.google.common.util.concurrent.ThreadFactoryBuilder;
+import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,6 +62,10 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
     }
   }
 
+  public boolean hasNextElement() {
+    return !isFinished() || !queue.isEmpty();
+  }
+
   @Override
   public void submitTask(FetchTask<SourceSplitBase> fetchTask) {
     this.snapshotSplitReadTask = fetchTask;
@@ -88,12 +96,41 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
   public Iterator<SourceRecords> pollSplitRecords() throws InterruptedException {
 
     if (hasNextElement.get()) {
-
-      return null;
+      boolean reachEnd = false;
+      while (!reachEnd) {
+        checkReadException();
+        // TODO: 批量读取
+        DataChangeEvent batch = queue.poll(5, TimeUnit.MILLISECONDS);
+        while (batch == null && snapshotSplitReadTask.isRunning()) {
+          batch = queue.poll(5, TimeUnit.MILLISECONDS);
+        }
+        if (batch == null) {
+          batch = queue.poll(5, TimeUnit.MILLISECONDS);
+          if (batch == null) {
+            break;
+          }
+        }
+        final List<SourceRecord> normalizedRecords = new ArrayList<>();
+        normalizedRecords.add(batch.getRecord());
+        final List<SourceRecords> sourceRecordsSet = new ArrayList<>();
+        sourceRecordsSet.add(new SourceRecords(normalizedRecords));
+        return sourceRecordsSet.iterator();
+      }
+      // snapshot split return its data once
+      hasNextElement.set(false);
     }
     // the data has been polled, no more data
     reachEnd.compareAndSet(false, true);
     return null;
+  }
+
+  private void checkReadException() {
+    if (readException != null) {
+      throw new FlinkRuntimeException(
+          String.format(
+              "Read split %s error due to %s.", currentSnapshotSplit, readException.getMessage()),
+          readException);
+    }
   }
 
   @Override

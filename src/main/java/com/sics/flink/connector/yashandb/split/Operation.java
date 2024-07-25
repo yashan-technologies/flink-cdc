@@ -1,7 +1,5 @@
 package com.sics.flink.connector.yashandb.split;
 
-import com.sics.ystream.result.DmlType;
-
 public enum Operation {
   METADATA(0),
   DDL(1),

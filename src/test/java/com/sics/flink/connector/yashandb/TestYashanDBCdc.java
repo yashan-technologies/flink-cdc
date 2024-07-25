@@ -18,11 +18,11 @@ public class TestYashanDBCdc {
             .port(2688)
             .fetchSize(1024)
             .schemaList("TEST")
-            .startupOptions(StartupOptions.latest())
+            .startupOptions(StartupOptions.initial())
             .deserializer(new JsonYstreamDeserializationSchema())
             .username("SYS")
             .password("Cod-2022")
-            .tableList("\"TEST1\".\"TAB1\"")
+            .tableList("TEST1.TAB2")
             .readableConfig(config)
             .build();
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();

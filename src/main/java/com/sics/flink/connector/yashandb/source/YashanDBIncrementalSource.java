@@ -87,11 +87,12 @@ public class YashanDBIncrementalSource<T>
     YashanDBSourceConfig config = configFactory.create(0);
     final SplitAssigner splitAssigner;
     if (config.getStartupOptions().isSnapshotOnly()) {
-      splitAssigner = new SnapshotSplitAssigner(config);
+      splitAssigner =
+          new SnapshotSplitAssigner(config, splitEnumeratorContext.currentParallelism());
     } else if (config.getStartupOptions().isStreamOnly()) {
       splitAssigner = new StreamSplitAssigner(config, dialect);
     } else {
-      splitAssigner = new HybridSplitAssigner();
+      splitAssigner = new HybridSplitAssigner(config, splitEnumeratorContext.currentParallelism());
     }
     return new YashanDBIncrementalSourceEnumerator(
         splitEnumeratorContext, config, splitAssigner, getBoundedness());
@@ -135,7 +136,8 @@ public class YashanDBIncrementalSource<T>
         splitReaderSupplier,
         yashanDBEmitRecorder,
         sourceReaderContext.getConfiguration(),
-        sourceReaderContext);
+        config,
+        incrementalSourceReaderContext);
   }
 
   @Override

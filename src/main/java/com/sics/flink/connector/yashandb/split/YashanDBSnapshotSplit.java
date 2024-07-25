@@ -6,11 +6,13 @@ import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import javax.annotation.Nullable;
 
 public class YashanDBSnapshotSplit extends SourceSplitBase {
+  private static final long serialVersionUID = 1L;
 
   private final TableId tableId;
   private final TableSchema tableSchema;
 
   private final TableColumn splitColumn;
+  private boolean isReadFinished = false;
 
   @Nullable private final Object splitStart;
   @Nullable private final Object splitEnd;
@@ -30,6 +32,14 @@ public class YashanDBSnapshotSplit extends SourceSplitBase {
     this.splitStart = splitStart;
     this.splitEnd = splitEnd;
     this.tableSchema = tableSchema;
+  }
+
+  public boolean isSnapshotReadFinished() {
+    return isReadFinished;
+  }
+
+  public void setReadFinished(boolean readFinished) {
+    isReadFinished = readFinished;
   }
 
   public TableId getTableId() {
@@ -52,5 +62,21 @@ public class YashanDBSnapshotSplit extends SourceSplitBase {
   @Nullable
   public Object getSplitEnd() {
     return splitEnd;
+  }
+
+  @Override
+  public String toString() {
+    return "YashanDBSnapshotSplit{"
+        + "tableId="
+        + tableId
+        + ", tableSchema="
+        + tableSchema
+        + ", splitColumn="
+        + splitColumn
+        + ", splitStart="
+        + splitStart
+        + ", splitEnd="
+        + splitEnd
+        + '}';
   }
 }

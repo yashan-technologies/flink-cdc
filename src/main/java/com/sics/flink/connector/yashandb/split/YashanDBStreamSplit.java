@@ -2,28 +2,37 @@ package com.sics.flink.connector.yashandb.split;
 
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
-
+import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
-import org.apache.flink.table.catalog.TableChange;
 
 public class YashanDBStreamSplit extends SourceSplitBase {
+  private static final long serialVersionUID = 1L;
   private final String startScn;
-  private final Map<TableId,TableSchema> tableSchemas;
+  private final Map<TableId, TableSchema> tableSchemas;
   @Nullable transient byte[] serializedFormCache;
+  private List<YashanDBSnapshotSplit> finishedSnapshotSplit;
 
   public YashanDBStreamSplit(
-      String splitId, String startScn, Map<TableId,TableSchema> tableSchemas) {
+      String splitId,
+      String startScn,
+      Map<TableId, TableSchema> tableSchemas,
+      List<YashanDBSnapshotSplit> finishedSnapshotSplit) {
     super(splitId);
     this.startScn = startScn;
     this.tableSchemas = tableSchemas;
+    this.finishedSnapshotSplit = finishedSnapshotSplit;
+  }
+
+  public List<YashanDBSnapshotSplit> getFinishedSnapshotSplit() {
+    return finishedSnapshotSplit;
   }
 
   public String getStartScn() {
     return startScn;
   }
 
-  public Map<TableId,TableSchema> getTableSchemas() {
+  public Map<TableId, TableSchema> getTableSchemas() {
     return tableSchemas;
   }
 

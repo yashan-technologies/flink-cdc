@@ -1,11 +1,13 @@
 package com.sics.flink.connector.yashandb.source.reader.external;
 
+import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.flink.connector.yashandb.split.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
+import com.sics.ystream.result.Position;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,9 +22,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import javax.annotation.Nullable;
-
-import com.sics.ystream.result.Position;
-import org.apache.flink.shaded.guava31.com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -215,9 +214,9 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
     // startup mode which is stream only
     if (taskContext.getSourceConfig().getStartupOptions().isStreamOnly()) {
       // TODO:
-//      for (TableId tableId : currentStreamSplit.getTableSchemas().keySet()) {
-//        tableIdOffsetPositionMap.put(tableId, currentStreamSplit.getStartScn());
-//      }
+      //      for (TableId tableId : currentStreamSplit.getTableSchemas().keySet()) {
+      //        tableIdOffsetPositionMap.put(tableId, currentStreamSplit.getStartScn());
+      //      }
     }
     // startup mode which includes snapshot phase
     else {

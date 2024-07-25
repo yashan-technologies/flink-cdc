@@ -1,7 +1,10 @@
 package com.sics.flink.connector.yashandb.source.assigner;
 
+import static com.sics.flink.connector.yashandb.source.assigner.AssignerStatus.isAssigningSnapshotSplits;
+
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.source.assigner.splitter.YashanDBChunkSplitter;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
@@ -29,10 +32,17 @@ public class SnapshotSplitAssigner implements SplitAssigner {
   private Connection connection;
   private List<YashanDBSnapshotSplit> snapshotSplitsCache = new ArrayList<>();
   private Map<String, YashanDBSnapshotSplit> assignedSplits = new HashMap<>();
+  private Map<String, YashanDBSnapshotSplit> finishedSplit = new HashMap<>();
+  private Map<TableId, TableSchema> tableSchemaMap = new HashMap<>();
   private boolean isGenerateSplit = false;
+  private boolean isFinished = false;
+  private final int currentParallelism;
+  private AssignerStatus assignerStatus;
 
-  public SnapshotSplitAssigner(YashanDBSourceConfig sourceConfig) {
+  public SnapshotSplitAssigner(YashanDBSourceConfig sourceConfig, int currentParallelism) {
     this.sourceConfig = sourceConfig;
+    this.currentParallelism = currentParallelism;
+    assignerStatus = AssignerStatus.INITIAL_ASSIGNING;
   }
 
   @Override
@@ -80,23 +90,51 @@ public class SnapshotSplitAssigner implements SplitAssigner {
       if (isGenerateSplit) {
         return Optional.empty();
       }
-      for (TableId tableId : tableIds) {
+      Iterator<TableId> iterator = tableIds.iterator();
+      while (iterator.hasNext()) {
+        TableId tableId = iterator.next();
         List<YashanDBSnapshotSplit> snapshotSplits = chunkSplitter.generateSplit(tableId);
         snapshotSplitsCache.addAll(snapshotSplits);
+        tableSchemaMap.put(tableId, snapshotSplits.get(0).getTableSchema());
+        iterator.remove();
       }
+      System.out.println("生成split已经结束,table 应该为0，实际为：" + tableIds.size());
       isGenerateSplit = true;
       return getNext();
     }
   }
 
   @Override
+  public List<YashanDBSnapshotSplit> getFinishedSplit() {
+    if (waitingForFinishedSplits()) {
+      LOG.error(
+          "The assigner is not ready to offer finished split information, this should not be called");
+      throw new FlinkRuntimeException(
+          "The assigner is not ready to offer finished split information, this should not be called");
+    }
+    return new ArrayList<>(finishedSplit.values());
+  }
+
+  @Override
   public boolean waitingForFinishedSplits() {
-    return false;
+    return !allSnapshotSplitsFinished();
+  }
+
+  @Override
+  public void onSplitFinished(Map<String, YashanDBSnapshotSplit> splitBaseMap) {
+    this.finishedSplit.putAll(splitBaseMap);
+    if (allSnapshotSplitsFinished() && isAssigningSnapshotSplits(assignerStatus)) {
+      assignerStatus = assignerStatus.onFinish();
+    }
   }
 
   @Override
   public boolean noMoreSplits() {
-    return snapshotSplitsCache.isEmpty();
+    return snapshotSplitsCache.isEmpty() && tableIds.isEmpty();
+  }
+
+  private boolean allSnapshotSplitsFinished() {
+    return noMoreSplits() && assignedSplits.size() == finishedSplit.size();
   }
 
   @Override
@@ -112,22 +150,33 @@ public class SnapshotSplitAssigner implements SplitAssigner {
 
   @Override
   public StreamPendingSplitsState snapshotState(long checkpointId) {
+    System.out.println("snapshot assign checkpoint");
     return null;
   }
 
   @Override
-  public void notifyCheckpointComplete(long checkpointId) {}
+  public void notifyCheckpointComplete(long checkpointId) {
+    // we have waited for at-least one complete checkpoint after all snapshot-splits are
+    // finished, then we can mark snapshot assigner as finished.
+    System.out.println("snapshot assign checkpoint");
+  }
 
   @Override
   public AssignerStatus getAssignerStatus() {
-    return null;
+    return assignerStatus;
   }
 
   @Override
-  public void startAssignNewlyAddedTables() {}
+  public void startAssignNewlyAddedTables() {
+    System.out.println("startAssignNewlyAddedTables , assign status:" + assignerStatus);
+    assignerStatus = assignerStatus.startAssignNewlyTables();
+  }
 
   @Override
-  public void onStreamSplitUpdated() {}
+  public void onStreamSplitUpdated() {
+    System.out.println("onStreamSplitUpdated , assign status:" + assignerStatus);
+    assignerStatus = assignerStatus.onStreamSplitUpdated();
+  }
 
   @Override
   public void close() throws SQLException {

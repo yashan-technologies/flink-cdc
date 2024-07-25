@@ -1,6 +1,9 @@
 package com.sics.flink.connector.yashandb.metadata;
 
-public class TableId {
+import java.io.Serializable;
+
+public class TableId implements Serializable {
+  private static final long serialVersionUID = 1L;
   private final String schema;
   private final String table;
 

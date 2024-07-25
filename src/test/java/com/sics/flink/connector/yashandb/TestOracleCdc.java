@@ -1,176 +1,44 @@
 package com.sics.flink.connector.yashandb;
 
+import com.sics.flink.connector.yashandb.config.Configuration;
+import java.util.Properties;
+import org.apache.flink.api.common.eventtime.WatermarkStrategy;
+import org.apache.flink.cdc.connectors.base.options.StartupOptions;
+import org.apache.flink.cdc.connectors.base.source.jdbc.JdbcIncrementalSource;
+import org.apache.flink.cdc.connectors.oracle.source.OracleSourceBuilder;
+import org.apache.flink.cdc.debezium.JsonDebeziumDeserializationSchema;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
-import org.apache.flink.table.api.EnvironmentSettings;
-import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
 
 public class TestOracleCdc {
-  public static void main(String[] args) {
-    StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-    EnvironmentSettings settings = EnvironmentSettings.inStreamingMode().newInstance().build();
-    env.enableCheckpointing(3000);
-    StreamTableEnvironment tableEnvironment = StreamTableEnvironment.create(env, settings);
-    tableEnvironment.executeSql(
-        "create table ORA_WITH_KEY(\n"
-            + "ID INT,\n"
-            + "DVC_T VARCHAR(20),\n"
-            + "DVC_ID VARCHAR(20) ,\n"
-            + "EVT_T VARCHAR(20),\n"
-            + "DVC_A VARCHAR(20),\n"
-            + "AGT_A VARCHAR(20),\n"
-            + "RECORDER VARCHAR(20),\n"
-            + "RECV_TIME VARCHAR(20),\n"
-            + "AGT_ID VARCHAR(20) ,\n"
-            + "SEVERITY VARCHAR(20),\n"
-            + "CAT1 VARCHAR(20),\n"
-            + "CAT2 VARCHAR(20),\n"
-            + "K_C VARCHAR(20),\n"
-            + "NAME VARCHAR(20),\n"
-            + "SEVERITY_ID DECIMAL,\n"
-            + "CAT1_ID DECIMAL,\n"
-            + "CAT2_ID DECIMAL,\n"
-            + "K_C_ID DECIMAL,\n"
-            + "NAME_ID DECIMAL,\n"
-            + "S_SEC_DOM VARCHAR(20),\n"
-            + "D_SEC_DOM VARCHAR(20),\n"
-            + "E_ID VARCHAR(20),\n"
-            + "T_RAW VARCHAR(20),\n"
-            + "T_TIME VARCHAR(20),\n"
-            + "D_IP STRING,\n"
-            + "D_PORT STRING,\n"
-            + "D_MAC VARCHAR(20),\n"
-            + "D_NATP STRING,\n"
-            + "D_NATIP STRING,\n"
-            + "D_CPE VARCHAR(20),\n"
-            + "D_ASSID STRING,\n"
-            + "D_ASSN VARCHAR(20),\n"
-            + "D_ASSCAT VARCHAR(20),\n"
-            + "D_ASSOS VARCHAR(20),\n"
-            + "D_UNIT VARCHAR(20),\n"
-            + "D_UNTCAT VARCHAR(20),\n"
-            + "D_APPID STRING,\n"
-            + "D_SCOPE VARCHAR(20),\n"
-            + "D_BCAT VARCHAR(20),\n"
-            + "D_ACOUNT VARCHAR(20),\n"
-            + "D_UID VARCHAR(20),\n"
-            + "D_UNAME VARCHAR(20),\n"
-            + "D_COUNTRY VARCHAR(20),\n"
-            + "D_PROVINCE VARCHAR(20),\n"
-            + "D_CITY VARCHAR(20),\n"
-            + "D_DISTRICT VARCHAR(20),\n"
-            + "D_ISP VARCHAR(20),\n"
-            + "D_LONG DECIMAL(20,0),\n"
-            + "D_LATI DECIMAL(20,0),\n"
-            + "D_DESC VARCHAR(20),\n"
-            + "S_IP STRING,\n"
-            + "S_PORT STRING,\n"
-            + "S_MAC VARCHAR(20),\n"
-            + "S_NATP STRING,\n"
-            + "S_NATIP STRING,\n"
-            + "S_CPE VARCHAR(20),\n"
-            + "S_ASSID STRING,\n"
-            + "S_ASSN VARCHAR(20),\n"
-            + "S_ASSCAT VARCHAR(20),\n"
-            + "S_ASSOS VARCHAR(20),\n"
-            + "S_UNIT VARCHAR(20),\n"
-            + "S_UNITCAT VARCHAR(20),\n"
-            + "S_APPID STRING,\n"
-            + "S_SCOPE VARCHAR(20),\n"
-            + "S_BCAT VARCHAR(20),\n"
-            + "S_ACOUNT VARCHAR(20),\n"
-            + "S_UID BYTES,\n"
-            + "S_UNAME VARCHAR(20),\n"
-            + "S_COUNTRY VARCHAR(20),\n"
-            + "S_PROVINCE VARCHAR(20),\n"
-            + "S_CITY VARCHAR(20),\n"
-            + "S_DISTRICT VARCHAR(20),\n"
-            + "S_ISP VARCHAR(20),\n"
-            + "S_LONG DECIMAL,\n"
-            + "S_LATI DECIMAL,\n"
-            + "S_DESC VARCHAR(20),\n"
-            + "CO_ID_LIST BYTES,\n"
-            + "ATTEN VARCHAR(20),\n"
-            + "MSG VARCHAR(20),\n"
-            + "S_IPV6 BYTES,\n"
-            + "`D_IPV6` TIMESTAMP,\n"
-            + "CUSTOM1 TIMESTAMP,\n"
-            + "CUSTOM2 VARCHAR(20),\n"
-            + "CUSTOM3 VARCHAR(20),\n"
-            + "CUSTOM4 VARCHAR(20),\n"
-            + "CUSTOM5 VARCHAR(20),\n"
-            + "DVC_V VARCHAR(20),\n"
-            + "VENDOR VARCHAR(20),\n"
-            + "SESSION_ID VARCHAR(20),\n"
-            + "PRO_T VARCHAR(20),\n"
-            + "PRO_A VARCHAR(20),\n"
-            + "FLE_P VARCHAR(20),\n"
-            + "FLE_N VARCHAR(20),\n"
-            + "FLE_S DECIMAL(20,0),\n"
-            + "TAGS STRING,\n"
-            + "R_ID VARCHAR(20),\n"
-            + "R_NAME VARCHAR(20),\n"
-            + "REASON VARCHAR(20),\n"
-            + "SOLU VARCHAR(20),\n"
-            + "`RESULT` VARCHAR(20),\n"
-            + "`COUNT` DECIMAL,\n"
-            + "DUR DECIMAL,\n"
-            + "CON_T VARCHAR(20),\n"
-            + "PKG_T DECIMAL,\n"
-            + "PKG_A DECIMAL,\n"
-            + "BYTES_T DECIMAL(20,0),\n"
-            + "BYTES_A DECIMAL(20,0),\n"
-            + "URL VARCHAR(20),\n"
-            + "REQ_METHOD VARCHAR(20),\n"
-            + "REQ_AGENT VARCHAR(20),\n"
-            + "REFERER VARCHAR(20),\n"
-            + "RES_STATUS VARCHAR(20),\n"
-            + "REQ_UA VARCHAR(20),\n"
-            + "REQ_COOKIES VARCHAR(20),\n"
-            + "DOMAIN VARCHAR(20),\n"
-            + "ENCODE VARCHAR(20),\n"
-            + "CHARSET VARCHAR(20),\n"
-            + "REQ_BODY VARCHAR(20),\n"
-            + "RES_BODY VARCHAR(20),\n"
-            + "FLE_T VARCHAR(20),\n"
-            + "FLE_H VARCHAR(20),\n"
-            + "VUL VARCHAR(20),\n"
-            + "REQ_HEADER VARCHAR(20),\n"
-            + "RES_HEADER VARCHAR(20),\n"
-            + "PARAM VARCHAR(20),\n"
-            + "ATK_STATUS VARCHAR(20),\n"
-            + "ATK_T VARCHAR(20),\n"
-            + "ATK_DET VARCHAR(20),\n"
-            + "CUR_VALUE VARCHAR(20),\n"
-            + "CUR_TIME VARCHAR(20),\n"
-            + "ZONE_N VARCHAR(20),\n"
-            + "UNIT VARCHAR(20),\n"
-            + "DEF_METHOD VARCHAR(20),\n"
-            + "S_IP_LIST VARCHAR(20),\n"
-            + "SERVICE VARCHAR(20),\n"
-            + "AV VARCHAR(20),\n"
-            + "HIT_T VARCHAR(20),\n"
-            + "THREATSCORE DECIMAL,\n"
-            + "PRIMARY KEY(ID) NOT ENFORCED\n"
-            + ") with(\n"
-            + "'connector' = 'oracle-cdc',\n"
-            + "'url'='jdbc:oracle:thin:@192.168.7.151:1522/PDB',\n"
-            + "'hostname' = '192.168.7.151',\n"
-            + "'port' = '1522',\n"
-            + "'username' = 'C##FLINKUSER',\n"
-            + "'password' = 'flinkpw',\n"
-            + "'database-name' = 'PDB',\n"
-            + "'debezium.database.pdb.name' = 'PDB',\n"
-            + "'schema-name' = 'ZHUH',\n"
-            + "'scan.incremental.snapshot.chunk.size' = '10000000',\n"
-            + "'table-name' = 'T_EVENT_JSON_KEY',\n"
-            + "'debezium.log.mining.strategy' = 'online_catalog'\n"
-            + ");");
+  public static void main(String[] args) throws Exception {
+    Properties debeziumProperties = new Properties();
+    debeziumProperties.setProperty("log.mining.strategy", "online_catalog");
 
-    tableEnvironment.executeSql("select * from ORA_WITH_KEY").print();
-    try {
-      env.execute();
-    } catch (Exception e) {
-      e.printStackTrace();
-    }
+    JdbcIncrementalSource<String> oracleChangeEventSource =
+        new OracleSourceBuilder()
+            .hostname(Configuration.oracle11HostName)
+            .port(Integer.parseInt(Configuration.oracle11Port))
+            .databaseList(Configuration.oracle11DbName)
+            .schemaList("FLINKUSER")
+            .tableList("FLINKUSER.TEST3")
+            .username("FLINKUSER")
+            .password("flinkpw")
+            .deserializer(new JsonDebeziumDeserializationSchema())
+            .includeSchemaChanges(true) // output the schema changes as well
+            .startupOptions(StartupOptions.initial())
+            .debeziumProperties(debeziumProperties)
+            .splitSize(2)
+            .build();
+
+    StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
+    // enable checkpoint
+    env.enableCheckpointing(3000L);
+    // set the source parallelism to 4
+    env.fromSource(
+            oracleChangeEventSource, WatermarkStrategy.noWatermarks(), "OracleParallelSource")
+        .setParallelism(4)
+        .print()
+        .setParallelism(1);
+    env.execute("Print Oracle Snapshot + RedoLog");
   }
 }

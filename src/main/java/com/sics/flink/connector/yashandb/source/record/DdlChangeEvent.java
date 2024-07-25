@@ -89,17 +89,28 @@ public class DdlChangeEvent implements ChangeEvent {
 
   @Override
   public String toString() {
-    return "DdlChangeEvent{" +
-            "tableId=" + tableId +
-            ", oldTableId=" + oldTableId +
-            ", isRecover=" + isRecover +
-            ", transactionId=" + transactionId +
-            ", ddlType=" + ddlType +
-            ", objectType=" + objectType +
-            ", ssn=" + ssn +
-            ", currentScn=" + currentScn +
-            ", ddlText='" + ddlText + '\'' +
-            ", ystreamMetadata=" + ystreamMetadata +
-            '}';
+    return "DdlChangeEvent{"
+        + "tableId="
+        + tableId
+        + ", oldTableId="
+        + oldTableId
+        + ", isRecover="
+        + isRecover
+        + ", transactionId="
+        + transactionId
+        + ", ddlType="
+        + ddlType
+        + ", objectType="
+        + objectType
+        + ", ssn="
+        + ssn
+        + ", currentScn="
+        + currentScn
+        + ", ddlText='"
+        + ddlText
+        + '\''
+        + ", ystreamMetadata="
+        + ystreamMetadata
+        + '}';
   }
 }

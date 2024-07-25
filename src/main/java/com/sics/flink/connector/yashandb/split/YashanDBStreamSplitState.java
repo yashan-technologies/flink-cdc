@@ -20,6 +20,7 @@ public class YashanDBStreamSplitState extends SourceSplitState {
     return new YashanDBStreamSplit(
         yashanDBStreamSplit.splitId,
         yashanDBStreamSplit.getStartScn(),
-        yashanDBStreamSplit.getTableSchemas());
+        yashanDBStreamSplit.getTableSchemas(),
+        yashanDBStreamSplit.getFinishedSnapshotSplit());
   }
 }

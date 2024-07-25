@@ -7,7 +7,6 @@ import com.sics.flink.connector.yashandb.split.DataChangeEvent;
 import com.sics.flink.connector.yashandb.split.SourceRecord;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.ystream.result.Position;
-
 import java.sql.SQLException;
 import java.sql.Struct;
 import java.util.Collection;

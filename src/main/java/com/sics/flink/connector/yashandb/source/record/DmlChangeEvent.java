@@ -1,7 +1,6 @@
 package com.sics.flink.connector.yashandb.source.record;
 
 import com.sics.flink.connector.yashandb.split.Operation;
-
 import java.util.Arrays;
 
 public class DmlChangeEvent implements ChangeEvent {
@@ -31,10 +30,13 @@ public class DmlChangeEvent implements ChangeEvent {
 
   @Override
   public String toString() {
-    return "DmlChangeEvent{" +
-            "operation=" + operation +
-            ", newValues=" + Arrays.toString(newValues) +
-            ", oldValues=" + Arrays.toString(oldValues) +
-            '}';
+    return "DmlChangeEvent{"
+        + "operation="
+        + operation
+        + ", newValues="
+        + Arrays.toString(newValues)
+        + ", oldValues="
+        + Arrays.toString(oldValues)
+        + '}';
   }
 }

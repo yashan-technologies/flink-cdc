@@ -359,5 +359,11 @@ public class JdbcConnectorOptions {
                   + DEFAULT_MAX_QUEUE_SIZE
                   + ", and should always be larger than the maximum batch size.");
 
+  public static final ConfigOption<Integer> MAX_RETRIES =
+      ConfigOptions.key("lookup.max-retries")
+          .intType()
+          .defaultValue(3)
+          .withDescription("The maximum allowed retries if a lookup operation fails");
+
   private JdbcConnectorOptions() {}
 }

@@ -10,7 +10,6 @@ import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.table.JdbcConnectorOptions;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import com.sics.ystream.result.Position;
-
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Struct;
@@ -43,7 +42,9 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
     this.queue =
         new ArrayBlockingQueue<>(
             sourceConfig.getReadableConfig().get(JdbcConnectorOptions.MAX_QUEUE_SIZE));
-    this.startScn = sourceSplit.asStreamSplit().getStartScn();
+    if (sourceSplit.isStreamSplit()) {
+      this.startScn = sourceSplit.asStreamSplit().getStartScn();
+    }
   }
 
   public Connection getConnection() {

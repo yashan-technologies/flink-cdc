@@ -13,8 +13,7 @@ public class JsonYstreamDeserializationSchema implements YstreamDeserializationS
   private final ObjectMapper mapper = new ObjectMapper();
 
   @Override
-  public void deserialize(SourceRecord record, Collector<String> out)
-      throws Exception {
+  public void deserialize(SourceRecord record, Collector<String> out) throws Exception {
     System.out.println("record 接收");
     out.collect("finish : " + record.toString());
   }

@@ -14,7 +14,6 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.concurrent.ArrayBlockingQueue;
 import org.apache.flink.util.FlinkException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,14 +56,17 @@ public class SnapshotReadTask implements ReadTask {
     String querySql = dialect.generateSplitQuerySql(snapshotSplit);
     ResultSet resultSet = statement.executeQuery(querySql);
     int columnCount = resultSet.getMetaData().getColumnCount();
-    ArrayBlockingQueue<DataChangeEvent> queue = context.getQueue();
+    this.context = context;
     while (resultSet.next()) {
+      if (!context.isRunning()) {
+        break;
+      }
       Object[] row = new Object[columnCount];
       for (int i = 0; i < columnCount; i++) {
-        row[i] = resultSet.getBytes(i + 1);
-        SourceRecord sourceRecord = createSourceRecord(row, snapshotSplit.getTableSchema());
-        queue.put(new DataChangeEvent(sourceRecord));
+        row[i] = resultSet.getObject(i + 1);
       }
+      SourceRecord sourceRecord = createSourceRecord(row, snapshotSplit.getTableSchema());
+      this.context.getQueue().put(new DataChangeEvent(sourceRecord));
     }
   }
 

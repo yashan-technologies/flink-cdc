@@ -1,5 +1,6 @@
 package com.sics.flink.connector.yashandb.dialect.yashandb;
 
+import com.google.common.primitives.Bytes;
 import com.sics.flink.connector.yashandb.converter.AbstractJdbcRowConverter;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
 import com.sics.flink.connector.yashandb.utils.DataUtils;
@@ -20,7 +21,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
-import org.apache.flink.shaded.guava31.com.google.common.primitives.Bytes;
 import org.apache.flink.table.data.ArrayData;
 import org.apache.flink.table.data.DecimalData;
 import org.apache.flink.table.data.GenericArrayData;

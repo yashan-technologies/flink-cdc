@@ -10,12 +10,14 @@ import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.utils.ChunkUtils;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
+import com.yashandb.jdbc.YasRowID;
 import com.yashandb.jdbc.YasTypes;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -78,9 +80,13 @@ public class YashanDBChunkSplitter {
   private boolean isChunkEndGeMax(Object chunkEnd, Object max) {
     boolean chunkEndMaxCompare;
     if (chunkEnd != null) {
-      Comparable<Object> c1 = (Comparable<Object>) chunkEnd;
-      Comparable<Object> c2 = (Comparable<Object>) max;
-      chunkEndMaxCompare = c1.compareTo(c2) >= 0;
+      if (chunkEnd instanceof YasRowID) {
+        return Arrays.equals(((YasRowID) chunkEnd).getBytes(), ((YasRowID) max).getBytes());
+      } else {
+        Comparable<Object> c1 = (Comparable<Object>) chunkEnd;
+        Comparable<Object> c2 = (Comparable<Object>) max;
+        chunkEndMaxCompare = c1.compareTo(c2) >= 0;
+      }
     } else {
       chunkEndMaxCompare = false;
     }
@@ -90,9 +96,13 @@ public class YashanDBChunkSplitter {
   private boolean isChunkEndLeMax(Object chunkEnd, Object max) {
     boolean chunkEndMaxCompare;
     if (chunkEnd != null) {
-      Comparable<Object> c1 = (Comparable<Object>) chunkEnd;
-      Comparable<Object> c2 = (Comparable<Object>) max;
-      chunkEndMaxCompare = c1.compareTo(c2) <= 0;
+      if (chunkEnd instanceof YasRowID) {
+        return Arrays.equals(((YasRowID) chunkEnd).getBytes(), ((YasRowID) max).getBytes());
+      } else {
+        Comparable<Object> c1 = (Comparable<Object>) chunkEnd;
+        Comparable<Object> c2 = (Comparable<Object>) max;
+        chunkEndMaxCompare = c1.compareTo(c2) <= 0;
+      }
     } else {
       chunkEndMaxCompare = false;
     }
@@ -183,10 +193,28 @@ public class YashanDBChunkSplitter {
     } else if (a == null) {
       return -1;
     } else {
-      Comparable<Object> c1 = (Comparable<Object>) a;
-      Comparable<Object> c2 = (Comparable<Object>) b;
-      return c1.compareTo(c2);
+      if (a instanceof YasRowID) {
+        return bytesCompare(((YasRowID) a).getBytes(), ((YasRowID) b).getBytes());
+      } else {
+        Comparable<Object> c1 = (Comparable<Object>) a;
+        Comparable<Object> c2 = (Comparable<Object>) b;
+        return c1.compareTo(c2);
+      }
     }
+  }
+
+  private int bytesCompare(byte[] a, byte[] b) {
+
+    int minLength = Math.min(a.length, b.length);
+    int result = 0;
+
+    for (int i = 0; i < minLength; i++) {
+      if (a[i] != b[i]) {
+        result = a[i] - b[i];
+        break;
+      }
+    }
+    return result;
   }
 
   private boolean isSplitColumn(TableColumn tableColumn) {

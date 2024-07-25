@@ -11,9 +11,7 @@ import com.sics.ystream.result.YstreamColumn;
 import com.sics.ystream.result.YstreamColumns;
 import com.sics.ystream.result.YstreamDml;
 import com.sics.ystream.result.YstreamLcrInterface;
-
 import java.util.List;
-
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
@@ -42,9 +40,11 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
     this.converters = DeserializationConverterFactory.createConverters(physicalDataType);
   }
 
+  private volatile int num = 0;
+
   @Override
-  public void deserialize(SourceRecord record, Collector<RowData> out)
-      throws Exception {
+  public void deserialize(SourceRecord record, Collector<RowData> out) throws Exception {
+    System.out.println("接收到数据：" + (++num) + ", 数据：" + record.getOp());
     switch (record.getOp()) {
       case DDL:
         throw new UnsupportedOperationException("No support DDL");
@@ -112,7 +112,7 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
 
   private GenericRowData extractAfterRow(SourceRecord dml) throws Exception {
     ChangeEvent changeEvent = dml.getChangeEvent();
-    if (changeEvent instanceof DmlChangeEvent){
+    if (changeEvent instanceof DmlChangeEvent) {
       DmlChangeEvent dmlChangeEvent = (DmlChangeEvent) changeEvent;
       Object[] newValues = dmlChangeEvent.getNewValues();
       int length = newValues.length;
@@ -123,13 +123,14 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
       }
       return rowData;
     } else {
-      throw new FlinkException(" error reason that is dml class is :"+changeEvent.getClass().getName());
+      throw new FlinkException(
+          " error reason that is dml class is :" + changeEvent.getClass().getName());
     }
   }
 
   private GenericRowData extractBeforeRow(SourceRecord dml) throws Exception {
     ChangeEvent changeEvent = dml.getChangeEvent();
-    if (changeEvent instanceof DmlChangeEvent){
+    if (changeEvent instanceof DmlChangeEvent) {
       DmlChangeEvent dmlChangeEvent = (DmlChangeEvent) changeEvent;
       Object[] oldValues = dmlChangeEvent.getOldValues();
       int length = oldValues.length;
@@ -140,7 +141,8 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
       }
       return rowData;
     } else {
-      throw new FlinkException(" error reason that is dml class is :"+changeEvent.getClass().getName());
+      throw new FlinkException(
+          " error reason that is dml class is :" + changeEvent.getClass().getName());
     }
   }
 

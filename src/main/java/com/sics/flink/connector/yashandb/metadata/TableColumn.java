@@ -1,6 +1,9 @@
 package com.sics.flink.connector.yashandb.metadata;
 
-public class TableColumn {
+import java.io.Serializable;
+
+public class TableColumn implements Serializable {
+  private static final long serialVersionUID = 1L;
   private final String colName;
   private final Integer colType;
 
@@ -19,9 +22,6 @@ public class TableColumn {
 
   @Override
   public String toString() {
-    return "TableColumn{" +
-            "colName='" + colName + '\'' +
-            ", colType=" + colType +
-            '}';
+    return "TableColumn{" + "colName='" + colName + '\'' + ", colType=" + colType + '}';
   }
 }

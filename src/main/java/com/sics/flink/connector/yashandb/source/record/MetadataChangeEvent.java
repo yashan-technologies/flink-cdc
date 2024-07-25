@@ -53,12 +53,17 @@ public class MetadataChangeEvent implements ChangeEvent {
 
   @Override
   public String toString() {
-    return "MetadataChangeEvent{" +
-            "tableId=" + tableId +
-            ", isUpdate=" + isUpdate +
-            ", charset=" + charset +
-            ", nationalCharset=" + nationalCharset +
-            ", columnMetadatas=" + columnMetadatas +
-            '}';
+    return "MetadataChangeEvent{"
+        + "tableId="
+        + tableId
+        + ", isUpdate="
+        + isUpdate
+        + ", charset="
+        + charset
+        + ", nationalCharset="
+        + nationalCharset
+        + ", columnMetadatas="
+        + columnMetadatas
+        + '}';
   }
 }

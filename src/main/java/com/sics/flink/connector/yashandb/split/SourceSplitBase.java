@@ -1,8 +1,9 @@
 package com.sics.flink.connector.yashandb.split;
 
+import java.io.Serializable;
 import org.apache.flink.api.connector.source.SourceSplit;
 
-public class SourceSplitBase implements SourceSplit {
+public class SourceSplitBase implements SourceSplit, Serializable {
 
   protected final String splitId;
 

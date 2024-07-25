@@ -225,9 +225,8 @@ public class YstreamReadTask implements ReadTask {
         break;
       case UPDATE:
         newValues = new Object[size];
-        Map<Integer,Object> colDataMap  =new HashMap<>();
-        for (YstreamColumn column: newColumns
-             ) {
+        Map<Integer, Object> colDataMap = new HashMap<>();
+        for (YstreamColumn column : newColumns) {
           colDataMap.put(column.getColId(), column.getData());
         }
         oldValues = new Object[size];
@@ -236,9 +235,9 @@ public class YstreamReadTask implements ReadTask {
           Object data = column.getData();
           oldValues[i] = data;
           Object newData = colDataMap.get(column.getColId());
-          if (newData == null){
+          if (newData == null) {
             newValues[i] = data;
-          }else {
+          } else {
             newValues[i] = newData;
           }
         }

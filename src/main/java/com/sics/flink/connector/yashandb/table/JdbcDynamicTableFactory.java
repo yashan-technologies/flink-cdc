@@ -86,6 +86,8 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
 
   public static final String IDENTIFIER = "yashandb";
 
+  public JdbcDynamicTableFactory() {}
+
   @Override
   public DynamicTableSink createDynamicTableSink(Context context) {
     final FactoryUtil.TableFactoryHelper helper =

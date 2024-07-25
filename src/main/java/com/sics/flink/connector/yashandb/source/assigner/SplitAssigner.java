@@ -2,8 +2,10 @@ package com.sics.flink.connector.yashandb.source.assigner;
 
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
+import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import java.sql.SQLException;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.apache.flink.api.common.state.CheckpointListener;
@@ -25,11 +27,15 @@ public interface SplitAssigner {
    */
   Optional<SourceSplitBase> getNext();
 
+  List<YashanDBSnapshotSplit> getFinishedSplit();
+
   /**
    * Whether the split assigner is still waiting for callback of finished splits, i.e. {@link
    * #onFinishedSplits(Map)}.
    */
   boolean waitingForFinishedSplits();
+
+  void onSplitFinished(Map<String, YashanDBSnapshotSplit> splitBaseMap);
 
   /** Indicates there is no more splits available in this assigner. */
   boolean noMoreSplits();

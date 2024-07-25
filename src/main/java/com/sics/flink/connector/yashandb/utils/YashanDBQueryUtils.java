@@ -56,7 +56,7 @@ public class YashanDBQueryUtils {
 
   public static TableSchema queryTableSchema(Connection connection, TableId tableId) {
     try (ResultSet resultSet =
-        connection.getMetaData().getColumns("", tableId.getSchema(), tableId.getTable(), "")) {
+        connection.getMetaData().getColumns("", tableId.getSchema(), tableId.getTable(), null)) {
       List<TableColumn> columnList = new ArrayList<>();
       while (resultSet.next()) {
         String columnName = resultSet.getString("COLUMN_NAME");
@@ -92,6 +92,9 @@ public class YashanDBQueryUtils {
   }
 
   public static String quote(String dbOrTableName) {
+    if (dbOrTableName.startsWith("\"")) {
+      return dbOrTableName;
+    }
     return "\"" + dbOrTableName + "\"";
   }
 

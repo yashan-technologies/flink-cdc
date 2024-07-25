@@ -54,13 +54,19 @@ public class SourceRecord {
 
   @Override
   public String toString() {
-    return "SourceRecord{" +
-            "tableId=" + tableId +
-            ", isDataChangeEvent=" + isDataChangeEvent +
-            ", tableSchema=" + tableSchema +
-            ", op=" + op +
-            ", position=" + position +
-            ", changeEvent=" + changeEvent +
-            '}';
+    return "SourceRecord{"
+        + "tableId="
+        + tableId
+        + ", isDataChangeEvent="
+        + isDataChangeEvent
+        + ", tableSchema="
+        + tableSchema
+        + ", op="
+        + op
+        + ", position="
+        + position
+        + ", changeEvent="
+        + changeEvent
+        + '}';
   }
 }

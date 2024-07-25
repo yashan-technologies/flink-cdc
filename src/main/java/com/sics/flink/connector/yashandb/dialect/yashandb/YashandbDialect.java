@@ -75,6 +75,9 @@ public class YashandbDialect extends AbstractDialect {
 
   @Override
   public String quoteIdentifier(String identifier) {
+    if (identifier.startsWith("\"")) {
+      return identifier;
+    }
     return "\"" + identifier + "\"";
   }
 
@@ -199,7 +202,11 @@ public class YashandbDialect extends AbstractDialect {
         .append(quoteIdentifier(snapshotSplit.getTableId().getSchema()))
         .append(".")
         .append(quoteIdentifier(snapshotSplit.getTableId().getTable()));
-    builder.append(generateWhereClause(snapshotSplit));
+
+    String whereClause = generateWhereClause(snapshotSplit);
+    if (whereClause != null) {
+      builder.append(" ").append(whereClause);
+    }
     return builder.toString();
   }
 

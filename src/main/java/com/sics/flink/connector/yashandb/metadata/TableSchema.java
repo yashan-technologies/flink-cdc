@@ -1,11 +1,13 @@
 package com.sics.flink.connector.yashandb.metadata;
 
 import com.sics.ystream.metadata.TableMetadata;
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-public class TableSchema {
+public class TableSchema implements Serializable {
+  private static final long serialVersionUID = 1L;
   private final TableId tableId;
   private final List<TableColumn> columnList;
 
@@ -40,16 +42,19 @@ public class TableSchema {
 
   @Override
   public String toString() {
-    return "TableSchema{" +
-            "tableId=" + tableId +
-            ", columnList=" + columnList +
-            ", primaryColumns=" + primaryColumns +
-            '}';
+    return "TableSchema{"
+        + "tableId="
+        + tableId
+        + ", columnList="
+        + columnList
+        + ", primaryColumns="
+        + primaryColumns
+        + '}';
   }
 
   public static TableSchema of(TableId tableId, TableMetadata tableMetadata) {
-    if (tableMetadata == null){
-      return new TableSchema(tableId,null,null);
+    if (tableMetadata == null) {
+      return new TableSchema(tableId, null, null);
     }
     Map<String, Integer> primaryKeys = tableMetadata.getPrimaryKeys();
     List<TableColumn> columnList = new ArrayList<>();

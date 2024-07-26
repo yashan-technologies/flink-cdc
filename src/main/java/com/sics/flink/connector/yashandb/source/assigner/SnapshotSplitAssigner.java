@@ -6,8 +6,9 @@ import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.source.assigner.splitter.YashanDBChunkSplitter;
+import com.sics.flink.connector.yashandb.source.assigner.state.PendingSplitsState;
+import com.sics.flink.connector.yashandb.source.assigner.state.SnapshotPendingSplitsState;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
-import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import java.sql.Connection;
@@ -35,9 +36,16 @@ public class SnapshotSplitAssigner implements SplitAssigner {
   private Map<String, YashanDBSnapshotSplit> finishedSplit = new HashMap<>();
   private Map<TableId, TableSchema> tableSchemaMap = new HashMap<>();
   private boolean isGenerateSplit = false;
-  private boolean isFinished = false;
   private final int currentParallelism;
   private AssignerStatus assignerStatus;
+
+  /**
+   * 1. 查currScn 作为 scn0 2. 查主库活跃事务的最小start scn作为scn1，如果没有，则scn1 = scn0. 3. 查currScn作为 scn2 4.
+   * scn1创建ystream，API第一次启动时，lastposition设为 scn2 + 1，并且要在Checkpoint记录这个lastposition 5. scn2用来闪回查询
+   */
+  private Long startScn1;
+
+  private Long startScn2;
 
   public SnapshotSplitAssigner(YashanDBSourceConfig sourceConfig, int currentParallelism) {
     this.sourceConfig = sourceConfig;
@@ -45,10 +53,63 @@ public class SnapshotSplitAssigner implements SplitAssigner {
     assignerStatus = AssignerStatus.INITIAL_ASSIGNING;
   }
 
+  public SnapshotSplitAssigner(
+      YashanDBSourceConfig sourceConfig,
+      int currentParallelism,
+      SnapshotPendingSplitsState checkpoint) {
+    this(
+        sourceConfig,
+        currentParallelism,
+        checkpoint.getTableIds(),
+        checkpoint.getSnapshotSplitsCache(),
+        checkpoint.getAssignedSplits(),
+        checkpoint.getTableSchemaMap(),
+        checkpoint.getAssignerStatus(),
+        checkpoint.getFinishedSplit(),
+        checkpoint.isGenerateSplit(),
+        checkpoint.getStartScn1(),
+        checkpoint.getStartScn2());
+  }
+
+  private SnapshotSplitAssigner(
+      YashanDBSourceConfig sourceConfig,
+      int currentParallelism,
+      List<TableId> tableIds,
+      List<YashanDBSnapshotSplit> snapshotSplitsCache,
+      Map<String, YashanDBSnapshotSplit> assignedSplits,
+      Map<TableId, TableSchema> tableSchemas,
+      AssignerStatus assignerStatus,
+      Map<String, YashanDBSnapshotSplit> finishedSplit,
+      boolean isGenerateSplit,
+      Long startScn1,
+      Long startScn2) {
+    this.sourceConfig = sourceConfig;
+    this.currentParallelism = currentParallelism;
+    this.tableIds = tableIds;
+    this.snapshotSplitsCache = snapshotSplitsCache;
+    // When job restore from savepoint, sort the existing tables and newly added tables
+    // to let enumerator only send newly added tables' StreamSplitMetaEvent
+    this.assignedSplits = assignedSplits;
+    this.tableSchemaMap = tableSchemas;
+    this.assignerStatus = assignerStatus;
+    this.finishedSplit = finishedSplit;
+    this.isGenerateSplit = isGenerateSplit;
+    this.startScn1 = startScn1;
+    this.startScn2 = startScn2;
+  }
+
   @Override
   public void open() throws SQLException {
+    LOG.info("snapshot open, start query chunk and current scn");
     chunkSplitter = new YashanDBChunkSplitter(sourceConfig);
     connection = YashanDBQueryUtils.createConnecion(sourceConfig);
+    startScn1 = YashanDBQueryUtils.currentRedoLogScn(connection);
+    Long oldTransactionStartScn = YashanDBQueryUtils.queryOldTransactionStartScn(connection);
+    if (oldTransactionStartScn != null) {
+      startScn1 = oldTransactionStartScn;
+    }
+    startScn2 = YashanDBQueryUtils.currentRedoLogScn(connection);
+    LOG.info("query scn finish, start scn1:{}, start scn2:{}. ", startScn1, startScn2);
     List<String> tableList = sourceConfig.getTableList();
     List<String> schemaList = sourceConfig.getSchemaList();
     if (tableList != null && !tableList.isEmpty()) {
@@ -62,7 +123,7 @@ public class SnapshotSplitAssigner implements SplitAssigner {
     }
   }
 
-  private List<TableId> discoverySchema(List<String> schemaList) throws SQLException {
+  private List<TableId> discoverySchema(List<String> schemaList) {
     // 查询并检查表是否加补充日志
     return YashanDBQueryUtils.queryTableFromSchema(connection, schemaList);
   }
@@ -90,14 +151,21 @@ public class SnapshotSplitAssigner implements SplitAssigner {
       if (isGenerateSplit) {
         return Optional.empty();
       }
+      LOG.info("start generate snapshot split for table size:{}", tableIds.size());
       Iterator<TableId> iterator = tableIds.iterator();
       while (iterator.hasNext()) {
         TableId tableId = iterator.next();
         List<YashanDBSnapshotSplit> snapshotSplits = chunkSplitter.generateSplit(tableId);
-        snapshotSplitsCache.addAll(snapshotSplits);
+        for (YashanDBSnapshotSplit snapshotSplit : snapshotSplits) {
+          snapshotSplit.setFlashbackScn(startScn2);
+          snapshotSplitsCache.add(snapshotSplit);
+        }
         tableSchemaMap.put(tableId, snapshotSplits.get(0).getTableSchema());
         iterator.remove();
       }
+      LOG.info(
+          "generate split snapshot split have been finished, snapshot split size: {}",
+          snapshotSplitsCache.size());
       System.out.println("生成split已经结束,table 应该为0，实际为：" + tableIds.size());
       isGenerateSplit = true;
       return getNext();
@@ -115,15 +183,21 @@ public class SnapshotSplitAssigner implements SplitAssigner {
     return new ArrayList<>(finishedSplit.values());
   }
 
+  public Map<TableId, TableSchema> getTableSchemaMap() {
+    return tableSchemaMap;
+  }
+
   @Override
   public boolean waitingForFinishedSplits() {
     return !allSnapshotSplitsFinished();
   }
 
   @Override
-  public void onSplitFinished(Map<String, YashanDBSnapshotSplit> splitBaseMap) {
+  public void onFinishedSplits(Map<String, YashanDBSnapshotSplit> splitBaseMap) {
     this.finishedSplit.putAll(splitBaseMap);
+    // 全部snapshot split已经结束，切换状态到 INITIAL_ASSIGNING -> INITIAL_ASSIGNING_FINISHED
     if (allSnapshotSplitsFinished() && isAssigningSnapshotSplits(assignerStatus)) {
+      // 此状态告知hybrid split assigner已经可以发派stream split了
       assignerStatus = assignerStatus.onFinish();
     }
   }
@@ -148,17 +222,36 @@ public class SnapshotSplitAssigner implements SplitAssigner {
     }
   }
 
+  public Long getStartScn1() {
+    return startScn1;
+  }
+
+  public Long getStartScn2() {
+    return startScn2;
+  }
+
   @Override
-  public StreamPendingSplitsState snapshotState(long checkpointId) {
-    System.out.println("snapshot assign checkpoint");
-    return null;
+  public PendingSplitsState snapshotState(long checkpointId) {
+    return new SnapshotPendingSplitsState(
+        tableIds,
+        snapshotSplitsCache,
+        assignedSplits,
+        finishedSplit,
+        tableSchemaMap,
+        isGenerateSplit,
+        assignerStatus,
+        startScn1,
+        startScn2);
   }
 
   @Override
   public void notifyCheckpointComplete(long checkpointId) {
     // we have waited for at-least one complete checkpoint after all snapshot-splits are
     // finished, then we can mark snapshot assigner as finished.
-    System.out.println("snapshot assign checkpoint");
+    if (allSnapshotSplitsFinished()) {
+      assignerStatus = assignerStatus.onFinish();
+      LOG.info("Snapshot split assigner is turn into finished status.");
+    }
   }
 
   @Override
@@ -168,13 +261,11 @@ public class SnapshotSplitAssigner implements SplitAssigner {
 
   @Override
   public void startAssignNewlyAddedTables() {
-    System.out.println("startAssignNewlyAddedTables , assign status:" + assignerStatus);
     assignerStatus = assignerStatus.startAssignNewlyTables();
   }
 
   @Override
   public void onStreamSplitUpdated() {
-    System.out.println("onStreamSplitUpdated , assign status:" + assignerStatus);
     assignerStatus = assignerStatus.onStreamSplitUpdated();
   }
 

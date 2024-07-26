@@ -21,19 +21,19 @@ public class YashanDBQueryUtils {
 
   private static final YashandbDialect dialect = new YashandbDialect();
 
-  public static String displayCurrentScn(YashanDBSourceConfig sourceConfig) throws FlinkException {
+  public static long displayCurrentScn(YashanDBSourceConfig sourceConfig) throws FlinkException {
     try (Connection connection = createConnecion(sourceConfig)) {
       return currentRedoLogScn(connection);
     } catch (Exception e) {
       throw new FlinkException("Read the redoLog offset error", e);
     }
   }
-  /** Fetch current redoLog offsets in Oracle Server. */
-  public static String currentRedoLogScn(Connection connection) {
+
+  public static long currentRedoLogScn(Connection connection) {
     try (Statement statement = connection.createStatement()) {
       ResultSet resultSet = statement.executeQuery(dialect.getCurrentScn());
       if (resultSet.next()) {
-        return resultSet.getString(1);
+        return resultSet.getLong(1);
       } else {
         throw new FlinkRuntimeException(
             "Cannot read the scn via '"
@@ -44,6 +44,23 @@ public class YashanDBQueryUtils {
       throw new FlinkRuntimeException(
           "Cannot read the redo log position via '"
               + dialect.getCurrentScn()
+              + "'. Make sure your server is correctly configured",
+          e);
+    }
+  }
+
+  public static Long queryOldTransactionStartScn(Connection connection) {
+    try (Statement statement = connection.createStatement()) {
+      ResultSet resultSet = statement.executeQuery(dialect.getOldTransactionStartScn());
+      if (resultSet.next()) {
+        return resultSet.getLong(1);
+      } else {
+        return null;
+      }
+    } catch (SQLException e) {
+      throw new FlinkRuntimeException(
+          "Cannot read the redo log position via '"
+              + dialect.getOldTransactionStartScn()
               + "'. Make sure your server is correctly configured",
           e);
     }
@@ -98,8 +115,7 @@ public class YashanDBQueryUtils {
     return "\"" + dbOrTableName + "\"";
   }
 
-  public static List<TableId> queryTableFromSchema(Connection jdbc, List<String> schemaList)
-      throws SQLException {
+  public static List<TableId> queryTableFromSchema(Connection jdbc, List<String> schemaList) {
     final String minMaxQuery =
         String.format(
             "SELECT OWNER,TABLE_NAME FROM ALL_TABLES where OWNER in (%s)",
@@ -113,6 +129,12 @@ public class YashanDBQueryUtils {
         tableIds.add(new TableId(schema, table));
       }
       return tableIds;
+    } catch (SQLException e) {
+      throw new FlinkRuntimeException(
+          "Cannot query table from schema list via '"
+              + minMaxQuery
+              + "'. Make sure your server is correctly configured",
+          e);
     }
   }
 

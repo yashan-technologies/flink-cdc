@@ -6,6 +6,7 @@ import com.google.common.collect.Lists;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.source.assigner.HybridSplitAssigner;
 import com.sics.flink.connector.yashandb.source.assigner.SplitAssigner;
+import com.sics.flink.connector.yashandb.source.assigner.state.PendingSplitsState;
 import com.sics.flink.connector.yashandb.source.event.FinishedSnapshotSplitsAckEvent;
 import com.sics.flink.connector.yashandb.source.event.FinishedSnapshotSplitsReportEvent;
 import com.sics.flink.connector.yashandb.source.event.FinishedSnapshotSplitsRequestEvent;
@@ -17,7 +18,6 @@ import com.sics.flink.connector.yashandb.source.event.StreamSplitMetaRequestEven
 import com.sics.flink.connector.yashandb.source.event.StreamSplitUpdateAckEvent;
 import com.sics.flink.connector.yashandb.source.event.StreamSplitUpdateRequestEvent;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
-import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import java.io.ByteArrayOutputStream;
@@ -44,7 +44,7 @@ import org.slf4j.LoggerFactory;
 
 /** 枚举的增量源枚举器接收拆分请求并将拆分分配给源. 存在于jobManager，TaskManager请求split并执行reader. */
 public class YashanDBIncrementalSourceEnumerator
-    implements SplitEnumerator<SourceSplitBase, StreamPendingSplitsState> {
+    implements SplitEnumerator<SourceSplitBase, PendingSplitsState> {
 
   private static final Logger LOG =
       LoggerFactory.getLogger(YashanDBIncrementalSourceEnumerator.class);
@@ -94,7 +94,7 @@ public class YashanDBIncrementalSourceEnumerator
       FinishedSnapshotSplitsReportEvent reportEvent =
           (FinishedSnapshotSplitsReportEvent) sourceEvent;
       Map<String, YashanDBSnapshotSplit> finishedOffsets = reportEvent.getFinishedOffsets();
-      splitAssigner.onSplitFinished(finishedOffsets);
+      splitAssigner.onFinishedSplits(finishedOffsets);
       requestStreamSplitUpdateIfNeed();
 
       // send acknowledge event
@@ -373,7 +373,7 @@ public class YashanDBIncrementalSourceEnumerator
   }
 
   @Override
-  public StreamPendingSplitsState snapshotState(long checkpointId) throws Exception {
+  public PendingSplitsState snapshotState(long checkpointId) throws Exception {
     return splitAssigner.snapshotState(checkpointId);
   }
 

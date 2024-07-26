@@ -78,8 +78,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
   /** Suspends stream reader until updated stream split join again.暂停流读取器，直到更新的流拆分再次加入。 */
   private void suspendStreamReaderIfNeed() throws Exception {
-    if (currentFetcher != null
-        && currentFetcher instanceof IncrementalSourceStreamFetcher
+    if (currentFetcher instanceof IncrementalSourceStreamFetcher
         && context.isStreamSplitReaderSuspended()
         && !currentFetcher.isFinished()) {
       ((IncrementalSourceStreamFetcher) currentFetcher).stopReadTask();
@@ -182,14 +181,6 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
       // (3) switch to snapshot split reading if there are newly added snapshot splits
       dataIt = currentFetcher.pollSplitRecords();
       if (dataIt != null) {
-        //        System.out.println("source split reader 读取数据");
-        // try to switch to read snapshot split if there are new added snapshot
-        YashanDBSnapshotSplit nextSplit = snapshotSplits.poll();
-        if (nextSplit != null) {
-          closeStreamFetcher();
-          LOG.info("It's turn to switch next fetch reader to snapshot split reader");
-          submitSnapshotSplit(nextSplit);
-        }
         return ChangeEventRecords.forRecords(STREAM_SPLIT_ID, dataIt);
       } else {
         // null will be returned after receiving suspend stream event

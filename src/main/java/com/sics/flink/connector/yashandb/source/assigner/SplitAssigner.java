@@ -1,7 +1,7 @@
 package com.sics.flink.connector.yashandb.source.assigner;
 
+import com.sics.flink.connector.yashandb.source.assigner.state.PendingSplitsState;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
-import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import java.sql.SQLException;
 import java.util.Collection;
@@ -35,22 +35,10 @@ public interface SplitAssigner {
    */
   boolean waitingForFinishedSplits();
 
-  void onSplitFinished(Map<String, YashanDBSnapshotSplit> splitBaseMap);
+  void onFinishedSplits(Map<String, YashanDBSnapshotSplit> splitBaseMap);
 
   /** Indicates there is no more splits available in this assigner. */
   boolean noMoreSplits();
-
-  /**
-   * Gets the finished splits' information. This is useful metadata to generate a stream split that
-   * considering finished snapshot splits.
-   */
-  //    List<FinishedSnapshotSplitInfo> getFinishedSplitInfos();
-
-  /**
-   * Callback to handle the finished splits with finished change log offset. This is useful for
-   * determine when to generate stream split and what stream split to generate.
-   */
-  //    void onFinishedSplits(Map<String, Offset> splitFinishedOffsets);
 
   /**
    * Adds a set of splits to this assigner. This happens for example when some split processing
@@ -76,7 +64,7 @@ public interface SplitAssigner {
    * @param checkpointId The ID of the checkpoint for which the snapshot is created.
    * @return an object containing the state of the split enumerator.
    */
-  StreamPendingSplitsState snapshotState(long checkpointId);
+  PendingSplitsState snapshotState(long checkpointId);
 
   /**
    * Notifies the listener that the checkpoint with the given {@code checkpointId} completed and was

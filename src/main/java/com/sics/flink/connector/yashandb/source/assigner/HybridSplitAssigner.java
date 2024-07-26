@@ -1,17 +1,23 @@
 package com.sics.flink.connector.yashandb.source.assigner;
 
-import static com.sics.flink.connector.yashandb.source.YashanDBSourceReader.STREAM_SPLIT_ID;
 import static com.sics.flink.connector.yashandb.source.assigner.AssignerStatus.isInitialAssigningFinished;
 import static com.sics.flink.connector.yashandb.source.assigner.AssignerStatus.isNewlyAddedAssigningFinished;
 import static com.sics.flink.connector.yashandb.source.assigner.AssignerStatus.isNewlyAddedAssigningSnapshotFinished;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
+import com.sics.flink.connector.yashandb.source.assigner.state.HybridPendingSplitsState;
+import com.sics.flink.connector.yashandb.source.assigner.state.PendingSplitsState;
+import com.sics.flink.connector.yashandb.source.assigner.state.SnapshotPendingSplitsState;
+import com.sics.flink.connector.yashandb.source.assigner.state.StreamPendingSplitsState;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
-import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
+import com.sics.flink.connector.yashandb.split.StreamSplitTempConvert;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
+import com.sics.ystream.result.LogPosition;
+import com.sics.ystream.result.Position;
+import com.sics.ystream.result.SystemChangeNumber;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,10 +36,24 @@ public class HybridSplitAssigner implements SplitAssigner {
   private SnapshotSplitAssigner snapshotSplitAssigner;
   private boolean isStreamSplitAssigned;
   private YashanDBSourceConfig sourceConfig;
+  private YashanDBStreamSplit streamSplit;
 
   public HybridSplitAssigner(YashanDBSourceConfig sourceConfig, int currentParallelism) {
     snapshotSplitAssigner = new SnapshotSplitAssigner(sourceConfig, currentParallelism);
     this.sourceConfig = sourceConfig;
+  }
+
+  public HybridSplitAssigner(
+      YashanDBSourceConfig sourceConfig,
+      int currentParallelism,
+      HybridPendingSplitsState checkpoint) {
+    this.sourceConfig = sourceConfig;
+    this.snapshotSplitAssigner =
+        new SnapshotSplitAssigner(
+            sourceConfig, currentParallelism, checkpoint.getSnapshotPendingSplitsState());
+    this.isStreamSplitAssigned = checkpoint.getStreamPendingSplitsState().isStreamSplitAssigned();
+    this.streamSplit =
+        StreamSplitTempConvert.of(checkpoint.getStreamPendingSplitsState().getStreamSplit());
   }
 
   @Override
@@ -42,12 +62,13 @@ public class HybridSplitAssigner implements SplitAssigner {
   }
 
   @Override
-  public void onSplitFinished(Map<String, YashanDBSnapshotSplit> finishedSplitIds) {
-    snapshotSplitAssigner.onSplitFinished(finishedSplitIds);
+  public void onFinishedSplits(Map<String, YashanDBSnapshotSplit> finishedSplitIds) {
+    snapshotSplitAssigner.onFinishedSplits(finishedSplitIds);
   }
 
   @Override
   public Optional<SourceSplitBase> getNext() {
+    // 新增表，暂不支持
     if (isNewlyAddedAssigningSnapshotFinished(getAssignerStatus())) {
       // do not assign split until the adding table process finished
       return Optional.empty();
@@ -65,6 +86,7 @@ public class HybridSplitAssigner implements SplitAssigner {
         LOG.trace("SnapshotSplitAssigner is finished: creating a new stream split {}", streamSplit);
         return Optional.of(streamSplit);
       } else if (isNewlyAddedAssigningFinished(snapshotSplitAssigner.getAssignerStatus())) {
+        // 此阶段暂不支持
         // do not need to create stream split, but send event to wake up the binlog reader
         isStreamSplitAssigned = true;
         return Optional.empty();
@@ -86,19 +108,26 @@ public class HybridSplitAssigner implements SplitAssigner {
   public YashanDBStreamSplit createStreamSplit() {
     StartupOptions startupOptions = sourceConfig.getStartupOptions();
 
-    String startingOffset;
+    Position position;
+    Long startScn = null;
     switch (startupOptions.startupMode) {
       case LATEST_OFFSET:
-      case INITIAL:
         try {
-          startingOffset = YashanDBQueryUtils.displayCurrentScn(sourceConfig);
+          startScn = YashanDBQueryUtils.displayCurrentScn(sourceConfig);
+          position = new Position(new SystemChangeNumber(startScn), new LogPosition());
         } catch (FlinkException e) {
-          //          LOG.error("query current scn error", e);
+          LOG.error("query current scn error", e);
           throw new FlinkRuntimeException(e);
         }
         break;
+      case INITIAL:
+        position =
+            new Position(
+                new SystemChangeNumber(snapshotSplitAssigner.getStartScn2() + 1),
+                new LogPosition());
+        break;
       case EARLIEST_OFFSET:
-        startingOffset = "0";
+        position = new Position(new SystemChangeNumber(0), new LogPosition());
         break;
       case TIMESTAMP:
       case SPECIFIC_OFFSETS:
@@ -107,7 +136,11 @@ public class HybridSplitAssigner implements SplitAssigner {
     }
     isStreamSplitAssigned = true;
     return new YashanDBStreamSplit(
-        STREAM_SPLIT_ID, startingOffset, null, snapshotSplitAssigner.getFinishedSplit());
+        STREAM_SPLIT_ID,
+        startScn,
+        position,
+        snapshotSplitAssigner.getTableSchemaMap(),
+        snapshotSplitAssigner.getFinishedSplit());
   }
 
   @Override
@@ -129,21 +162,22 @@ public class HybridSplitAssigner implements SplitAssigner {
       } else {
         // we don't store the split, but will re-create stream split later
         // TODO
-        isStreamSplitAssigned = false;
+        streamSplit = split.asStreamSplit();
       }
     }
     snapshotSplitAssigner.addSplits(snapshotSplits);
   }
 
   @Override
-  public StreamPendingSplitsState snapshotState(long checkpointId) {
-    System.out.println("checkpoint");
-    return null;
+  public PendingSplitsState snapshotState(long checkpointId) {
+    return new HybridPendingSplitsState(
+        (SnapshotPendingSplitsState) snapshotSplitAssigner.snapshotState(checkpointId),
+        new StreamPendingSplitsState(
+            isStreamSplitAssigned, StreamSplitTempConvert.of(streamSplit)));
   }
 
   @Override
   public void notifyCheckpointComplete(long checkpointId) {
-    System.out.println("checkpoint");
     snapshotSplitAssigner.notifyCheckpointComplete(checkpointId);
   }
 

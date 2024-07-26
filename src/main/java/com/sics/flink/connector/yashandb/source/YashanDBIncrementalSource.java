@@ -7,13 +7,16 @@ import com.sics.flink.connector.yashandb.source.assigner.HybridSplitAssigner;
 import com.sics.flink.connector.yashandb.source.assigner.SnapshotSplitAssigner;
 import com.sics.flink.connector.yashandb.source.assigner.SplitAssigner;
 import com.sics.flink.connector.yashandb.source.assigner.StreamSplitAssigner;
+import com.sics.flink.connector.yashandb.source.assigner.state.HybridPendingSplitsState;
+import com.sics.flink.connector.yashandb.source.assigner.state.PendingSplitsState;
+import com.sics.flink.connector.yashandb.source.assigner.state.PendingSplitsStateSerializer;
+import com.sics.flink.connector.yashandb.source.assigner.state.StreamPendingSplitsState;
 import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
 import com.sics.flink.connector.yashandb.source.reader.IncrementalSourceReaderContext;
 import com.sics.flink.connector.yashandb.source.reader.IncrementalSourceSplitReader;
 import com.sics.flink.connector.yashandb.source.reader.YashanDBEmitRecorder;
 import com.sics.flink.connector.yashandb.source.record.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
-import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
 import java.util.function.Supplier;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.connector.source.Boundedness;
@@ -28,7 +31,7 @@ import org.apache.flink.connector.base.source.reader.synchronization.FutureCompl
 import org.apache.flink.core.io.SimpleVersionedSerializer;
 
 public class YashanDBIncrementalSource<T>
-    implements Source<T, SourceSplitBase, StreamPendingSplitsState>, ResultTypeQueryable<T> {
+    implements Source<T, SourceSplitBase, PendingSplitsState>, ResultTypeQueryable<T> {
 
   private static final long serialVersionUID = 1L;
 
@@ -63,15 +66,17 @@ public class YashanDBIncrementalSource<T>
   }
 
   @Override
-  public SplitEnumerator<SourceSplitBase, StreamPendingSplitsState> restoreEnumerator(
-      SplitEnumeratorContext<SourceSplitBase> enumContext, StreamPendingSplitsState checkpoint)
+  public SplitEnumerator<SourceSplitBase, PendingSplitsState> restoreEnumerator(
+      SplitEnumeratorContext<SourceSplitBase> enumContext, PendingSplitsState checkpoint)
       throws Exception {
     YashanDBSourceConfig config = configFactory.create(0);
     final SplitAssigner splitAssigner;
-    // TODO: 目前仅支持流式。
     if (checkpoint instanceof StreamPendingSplitsState) {
+      splitAssigner = new StreamSplitAssigner(config, (StreamPendingSplitsState) checkpoint);
+    } else if (checkpoint instanceof HybridPendingSplitsState) {
       splitAssigner =
-          new StreamSplitAssigner(config, (StreamPendingSplitsState) checkpoint, dialect);
+          new HybridSplitAssigner(
+              config, enumContext.currentParallelism(), (HybridPendingSplitsState) checkpoint);
     } else {
       throw new UnsupportedOperationException(
           "Unsupported restored PendingSplitsState: " + checkpoint);
@@ -82,7 +87,7 @@ public class YashanDBIncrementalSource<T>
   }
 
   @Override
-  public SplitEnumerator<SourceSplitBase, StreamPendingSplitsState> createEnumerator(
+  public SplitEnumerator<SourceSplitBase, PendingSplitsState> createEnumerator(
       SplitEnumeratorContext<SourceSplitBase> splitEnumeratorContext) throws Exception {
     YashanDBSourceConfig config = configFactory.create(0);
     final SplitAssigner splitAssigner;
@@ -90,7 +95,7 @@ public class YashanDBIncrementalSource<T>
       splitAssigner =
           new SnapshotSplitAssigner(config, splitEnumeratorContext.currentParallelism());
     } else if (config.getStartupOptions().isStreamOnly()) {
-      splitAssigner = new StreamSplitAssigner(config, dialect);
+      splitAssigner = new StreamSplitAssigner(config);
     } else {
       splitAssigner = new HybridSplitAssigner(config, splitEnumeratorContext.currentParallelism());
     }

@@ -13,6 +13,7 @@ public class YashanDBSnapshotSplit extends SourceSplitBase {
 
   private final TableColumn splitColumn;
   private boolean isReadFinished = false;
+  private Long flashbackScn;
 
   @Nullable private final Object splitStart;
   @Nullable private final Object splitEnd;
@@ -40,6 +41,14 @@ public class YashanDBSnapshotSplit extends SourceSplitBase {
 
   public void setReadFinished(boolean readFinished) {
     isReadFinished = readFinished;
+  }
+
+  public Long getFlashbackScn() {
+    return flashbackScn;
+  }
+
+  public void setFlashbackScn(Long flashbackScn) {
+    this.flashbackScn = flashbackScn;
   }
 
   public TableId getTableId() {

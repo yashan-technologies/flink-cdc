@@ -1,12 +1,12 @@
 package com.sics.flink.connector.yashandb.source.reader;
 
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
-import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.source.reader.external.FetchTask;
 import com.sics.flink.connector.yashandb.source.record.DataChangeEvent;
 import com.sics.flink.connector.yashandb.source.record.SourceRecord;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
+import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.table.JdbcConnectorOptions;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import com.sics.ystream.result.Position;
@@ -19,11 +19,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 
+/** fetch task 上下文。 */
 public class JdbcSourceFetchTaskContext implements FetchTask.Context {
   private Connection connection;
   private ArrayBlockingQueue<DataChangeEvent> queue;
   private YashanDBSourceConfig sourceConfig;
-  private String startScn;
+  private YashanDBStreamSplit streamSplit;
   private boolean isRunning = true;
 
   public JdbcSourceFetchTaskContext(YashanDBSourceConfig sourceConfig) throws SQLException {
@@ -43,8 +44,12 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
         new ArrayBlockingQueue<>(
             sourceConfig.getReadableConfig().get(JdbcConnectorOptions.MAX_QUEUE_SIZE));
     if (sourceSplit.isStreamSplit()) {
-      this.startScn = sourceSplit.asStreamSplit().getStartScn();
+      this.streamSplit = sourceSplit.asStreamSplit();
     }
+  }
+
+  public YashanDBStreamSplit getStreamSplit() {
+    return streamSplit;
   }
 
   public Connection getConnection() {
@@ -87,16 +92,7 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
   @Override
   public void close() throws Exception {}
 
-  @Override
-  public YashandbDialect getDataSourceDialect() {
-    return null;
-  }
-
   public YashanDBSourceConfig getSourceConfig() {
     return sourceConfig;
-  }
-
-  public String getStartScn() {
-    return startScn;
   }
 }

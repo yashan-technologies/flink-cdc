@@ -32,6 +32,10 @@ public class YashandbDialect extends AbstractDialect {
     return "SELECT CURRENT_SCN FROM \"V_$DATABASE\"";
   }
 
+  public String getOldTransactionStartScn() {
+    return "SELECT MIN(START_SCN) FROM V_$TRANSACTION WHERE STATUS = 'OPEN'";
+  }
+
   @Override
   public Set<LogicalTypeRoot> supportedTypes() {
     return EnumSet.of(
@@ -202,7 +206,7 @@ public class YashandbDialect extends AbstractDialect {
         .append(quoteIdentifier(snapshotSplit.getTableId().getSchema()))
         .append(".")
         .append(quoteIdentifier(snapshotSplit.getTableId().getTable()));
-
+    builder.append(" AS OF SCN ").append(snapshotSplit.getFlashbackScn());
     String whereClause = generateWhereClause(snapshotSplit);
     if (whereClause != null) {
       builder.append(" ").append(whereClause);

@@ -2,12 +2,13 @@ package com.sics.flink.connector.yashandb.source.reader.external;
 
 import com.sics.flink.connector.yashandb.source.reader.JdbcSourceFetchTaskContext;
 import com.sics.flink.connector.yashandb.source.ystream.SnapshotReadTask;
+import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import java.sql.SQLException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class YashanDBScanFetchTask implements FetchTask {
+public class YashanDBScanFetchTask implements FetchTask<SourceSplitBase> {
   private static final Logger LOG = LoggerFactory.getLogger(YashanDBScanFetchTask.class);
   protected volatile boolean taskRunning = false;
 

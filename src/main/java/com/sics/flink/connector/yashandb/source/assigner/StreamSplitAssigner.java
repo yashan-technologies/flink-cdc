@@ -2,12 +2,16 @@ package com.sics.flink.connector.yashandb.source.assigner;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
-import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
+import com.sics.flink.connector.yashandb.source.assigner.state.PendingSplitsState;
+import com.sics.flink.connector.yashandb.source.assigner.state.StreamPendingSplitsState;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
-import com.sics.flink.connector.yashandb.split.StreamPendingSplitsState;
+import com.sics.flink.connector.yashandb.split.StreamSplitTempConvert;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
+import com.sics.ystream.result.LogPosition;
+import com.sics.ystream.result.Position;
+import com.sics.ystream.result.SystemChangeNumber;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -26,26 +30,20 @@ public class StreamSplitAssigner implements SplitAssigner {
   private final YashanDBSourceConfig sourceConfig;
 
   private boolean isStreamSplitAssigned;
+  private YashanDBStreamSplit streamSplit;
 
-  private final YashandbDialect dialect;
-  //    private final OffsetFactory offsetFactory;
-
-  public StreamSplitAssigner(YashanDBSourceConfig sourceConfig, YashandbDialect dialect) {
-    this(sourceConfig, false, dialect);
+  public StreamSplitAssigner(YashanDBSourceConfig sourceConfig) {
+    this(sourceConfig, false);
   }
 
   public StreamSplitAssigner(
-      YashanDBSourceConfig sourceConfig,
-      StreamPendingSplitsState checkpoint,
-      YashandbDialect dialect) {
-    this(sourceConfig, checkpoint.isStreamSplitAssigned(), dialect);
+      YashanDBSourceConfig sourceConfig, StreamPendingSplitsState checkpoint) {
+    this(sourceConfig, checkpoint.isStreamSplitAssigned());
   }
 
-  private StreamSplitAssigner(
-      YashanDBSourceConfig sourceConfig, boolean isStreamSplitAssigned, YashandbDialect dialect) {
+  private StreamSplitAssigner(YashanDBSourceConfig sourceConfig, boolean isStreamSplitAssigned) {
     this.sourceConfig = sourceConfig;
     this.isStreamSplitAssigned = isStreamSplitAssigned;
-    this.dialect = dialect;
   }
 
   @Override
@@ -59,7 +57,8 @@ public class StreamSplitAssigner implements SplitAssigner {
     } else {
       isStreamSplitAssigned = true;
       System.out.println("发派stream split");
-      return Optional.of(createStreamSplit());
+      streamSplit = createStreamSplit();
+      return Optional.of(streamSplit);
     }
   }
 
@@ -74,21 +73,12 @@ public class StreamSplitAssigner implements SplitAssigner {
   }
 
   @Override
-  public void onSplitFinished(Map<String, YashanDBSnapshotSplit> splitBaseMap) {}
-
-  //    @Override
-  //    public List<FinishedSnapshotSplitInfo> getFinishedSplitInfos() {
-  //        return Collections.EMPTY_LIST;
-  //    }
-
-  //    @Override
-  //    public void onFinishedSplits(Map<String, Offset> splitFinishedOffsets) {
-  //        // do nothing
-  //    }
+  public void onFinishedSplits(Map<String, YashanDBSnapshotSplit> splitBaseMap) {}
 
   @Override
-  public StreamPendingSplitsState snapshotState(long checkpointId) {
-    return new StreamPendingSplitsState(isStreamSplitAssigned);
+  public PendingSplitsState snapshotState(long checkpointId) {
+    return new StreamPendingSplitsState(
+        isStreamSplitAssigned, StreamSplitTempConvert.of(streamSplit));
   }
 
   @Override
@@ -115,7 +105,7 @@ public class StreamSplitAssigner implements SplitAssigner {
   @Override
   public void addSplits(Collection<SourceSplitBase> splits) {
     // 故障后需要存储splits. 是否重最新的起始点开始？
-    isStreamSplitAssigned = false;
+    streamSplit = splits.stream().findFirst().get().asStreamSplit();
   }
 
   @Override
@@ -126,18 +116,18 @@ public class StreamSplitAssigner implements SplitAssigner {
   public YashanDBStreamSplit createStreamSplit() {
     StartupOptions startupOptions = sourceConfig.getStartupOptions();
 
-    String startingOffset;
+    Long startScn;
     switch (startupOptions.startupMode) {
       case LATEST_OFFSET:
         try {
-          startingOffset = YashanDBQueryUtils.displayCurrentScn(sourceConfig);
+          startScn = YashanDBQueryUtils.displayCurrentScn(sourceConfig);
         } catch (FlinkException e) {
           LOG.error("query current scn error", e);
           throw new FlinkRuntimeException(e);
         }
         break;
       case EARLIEST_OFFSET:
-        startingOffset = "0";
+        startScn = 0L;
         break;
       case TIMESTAMP:
       case SPECIFIC_OFFSETS:
@@ -145,6 +135,11 @@ public class StreamSplitAssigner implements SplitAssigner {
         throw new IllegalStateException("Unsupported startup mode " + startupOptions.startupMode);
     }
 
-    return new YashanDBStreamSplit(STREAM_SPLIT_ID, startingOffset, null, new ArrayList<>());
+    return new YashanDBStreamSplit(
+        STREAM_SPLIT_ID,
+        startScn,
+        new Position(new SystemChangeNumber(startScn), new LogPosition()),
+        null,
+        new ArrayList<>());
   }
 }

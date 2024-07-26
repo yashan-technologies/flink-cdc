@@ -1,5 +1,6 @@
 package com.sics.flink.connector.yashandb.source.reader;
 
+import com.sics.ystream.result.Position;
 import org.apache.flink.api.connector.source.SourceReaderContext;
 
 /**
@@ -13,10 +14,20 @@ public class IncrementalSourceReaderContext {
 
   private volatile boolean hasAssignedStreamSplit;
 
+  private volatile Position position;
+
   public IncrementalSourceReaderContext(SourceReaderContext sourceReaderContext) {
     this.sourceReaderContext = sourceReaderContext;
     this.isStreamSplitReaderSuspended = false;
     this.hasAssignedStreamSplit = false;
+  }
+
+  public Position getPosition() {
+    return position;
+  }
+
+  public void setPosition(Position position) {
+    this.position = position;
   }
 
   public SourceReaderContext getSourceReaderContext() {

@@ -91,7 +91,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
   @Override
   public void start() {
-    if (this.getNumberOfCurrentlyAssignedSplits() <= 1) {
+    if (this.getNumberOfCurrentlyAssignedSplits() == 0) {
       this.context.sendSplitRequest();
     }
   }
@@ -121,6 +121,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
       this.addSplits(Collections.singletonList(streamSplitState.toSourceSplit()));
 
     } else {
+      LOG.info("split {} has finished", finishedSplitIds);
       System.out.println("进入finish ");
       // 全量已经完成的分块
       if (finishedSplitIds.size() != 1) {
@@ -140,7 +141,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
             LOG.info(
                 "Source reader {} suspended stream split reader success after the newly added table process, current offset {}",
                 subtaskId,
-                suspendedStreamSplit.getStartScn());
+                suspendedStreamSplit.getStartScn1());
             context.sendSourceEventToCoordinator(new LatestFinishedSplitsNumberRequestEvent());
             // do not request next split when the reader is suspended
             requestNextSplit = false;
@@ -159,7 +160,8 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
   public static YashanDBStreamSplit toSuspendedStreamSplit(YashanDBStreamSplit normalStreamSplit) {
     return new YashanDBStreamSplit(
         normalStreamSplit.splitId(),
-        normalStreamSplit.getStartScn(),
+        normalStreamSplit.getStartScn1(),
+        normalStreamSplit.getPosition(),
         normalStreamSplit.getTableSchemas(),
         new ArrayList<>());
   }
@@ -231,6 +233,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
         boolean checkNewlyAddedTableSchema =
             !incrementalSourceReaderContext.isHasAssignedStreamSplit();
         incrementalSourceReaderContext.setHasAssignedStreamSplit(true);
+        incrementalSourceReaderContext.setPosition(streamSplit.getPosition());
         unfinishedSplits.add(streamSplit);
       }
     }
@@ -265,6 +268,8 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
     unfinishedSplits.addAll(finishedUnackedSplits.values());
 
     // add stream splits who are uncompleted
+    uncompletedStreamSplits.forEach(
+        (s, streamSplit) -> streamSplit.setPosition(incrementalSourceReaderContext.getPosition()));
     unfinishedSplits.addAll(uncompletedStreamSplits.values());
 
     // add suspended StreamSplit
@@ -272,12 +277,12 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
       unfinishedSplits.add(suspendedStreamSplit);
     }
 
-    logCurrentStreamOffsets(unfinishedSplits, checkpointId);
+    logCurrentStreamScn(unfinishedSplits, checkpointId);
 
     return unfinishedSplits;
   }
 
-  private void logCurrentStreamOffsets(List<SourceSplitBase> splits, long checkpointId) {
+  private void logCurrentStreamScn(List<SourceSplitBase> splits, long checkpointId) {
     if (!LOG.isInfoEnabled()) {
       return;
     }
@@ -285,8 +290,10 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
       if (!split.isStreamSplit()) {
         return;
       }
-      String startScn = split.asStreamSplit().getStartScn();
-      LOG.info("Stream split offset on checkpoint {}: {}", checkpointId, startScn);
+      LOG.info(
+          "Stream split offset on checkpoint {}: {}",
+          checkpointId,
+          split.asStreamSplit().getPosition());
     }
   }
 

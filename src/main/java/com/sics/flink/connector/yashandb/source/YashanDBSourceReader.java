@@ -162,6 +162,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
         normalStreamSplit.splitId(),
         normalStreamSplit.getStartScn1(),
         normalStreamSplit.getPosition(),
+        normalStreamSplit.getServerName(),
         normalStreamSplit.getTableSchemas(),
         new ArrayList<>());
   }
@@ -183,6 +184,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
   @Override
   protected SourceSplitState initializedState(SourceSplitBase split) {
+    LOG.info("initial state:{}", split);
     if (split.isSnapshotSplit()) {
       return new YashanDBSnapshotSplitState(split.asSnapshotSplit());
     } else {
@@ -257,6 +259,18 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
   public List<SourceSplitBase> snapshotState(long checkpointId) {
     // unfinished splits
     List<SourceSplitBase> stateSplits = super.snapshotState(checkpointId);
+    stateSplits.forEach(
+        sourceSplitBase -> {
+          if (sourceSplitBase.isStreamSplit()) {
+            sourceSplitBase.asStreamSplit().setFirstStart(false);
+            sourceSplitBase
+                .asStreamSplit()
+                .setPosition(incrementalSourceReaderContext.getPosition());
+            sourceSplitBase
+                .asStreamSplit()
+                .setServerName(incrementalSourceReaderContext.getServerName());
+          }
+        });
 
     // unfinished splits
     List<SourceSplitBase> unfinishedSplits =
@@ -268,8 +282,13 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
     unfinishedSplits.addAll(finishedUnackedSplits.values());
 
     // add stream splits who are uncompleted
+    LOG.info("position:{}", incrementalSourceReaderContext.getPosition());
     uncompletedStreamSplits.forEach(
-        (s, streamSplit) -> streamSplit.setPosition(incrementalSourceReaderContext.getPosition()));
+        (s, streamSplit) -> {
+          streamSplit.setPosition(incrementalSourceReaderContext.getPosition());
+          streamSplit.setFirstStart(false);
+          streamSplit.setServerName(incrementalSourceReaderContext.getServerName());
+        });
     unfinishedSplits.addAll(uncompletedStreamSplits.values());
 
     // add suspended StreamSplit
@@ -278,7 +297,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
     }
 
     logCurrentStreamScn(unfinishedSplits, checkpointId);
-
+    LOG.info("snapshot:{}", unfinishedSplits);
     return unfinishedSplits;
   }
 

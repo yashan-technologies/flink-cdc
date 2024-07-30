@@ -12,9 +12,12 @@ import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import org.apache.flink.core.io.SimpleVersionedSerializer;
 import org.apache.flink.core.memory.DataOutputSerializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class SourceSplitSerializer
     implements SimpleVersionedSerializer<SourceSplitBase>, Serializable {
+  private static final Logger LOG = LoggerFactory.getLogger(SourceSplitSerializer.class);
   private static final int VERSION = 5;
   private static final ThreadLocal<DataOutputSerializer> SERIALIZER_CACHE =
       ThreadLocal.withInitial(() -> new DataOutputSerializer(64));
@@ -30,6 +33,7 @@ public class SourceSplitSerializer
   @Override
   public byte[] serialize(SourceSplitBase split) throws IOException {
     try {
+      LOG.info("serialize: {}", split);
       if (split.isSnapshotSplit()) {
         // 序列化全量split
         // TODO:
@@ -55,6 +59,7 @@ public class SourceSplitSerializer
 
   @Override
   public SourceSplitBase deserialize(int version, byte[] serialized) throws IOException {
+    LOG.info("deserialize:{}", serialized);
     switch (version) {
       case 1:
       case 2:
@@ -78,7 +83,7 @@ public class SourceSplitSerializer
 
       // 读取和反序列化对象
       Object deserializedObject = ois.readObject(); // 反序列化对象
-
+      LOG.info("deserializeSplit:{}", deserializedObject);
       // 根据实际情况进行类型转换
       if (deserializedObject instanceof YashanDBSnapshotSplit) {
         // 现在您可以使用 yourObject 进行后续操作

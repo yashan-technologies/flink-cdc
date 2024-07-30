@@ -4,7 +4,6 @@ import static com.sics.flink.connector.yashandb.source.assigner.AssignerStatus.i
 import static com.sics.flink.connector.yashandb.source.assigner.AssignerStatus.isNewlyAddedAssigningFinished;
 import static com.sics.flink.connector.yashandb.source.assigner.AssignerStatus.isNewlyAddedAssigningSnapshotFinished;
 
-import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.source.assigner.state.HybridPendingSplitsState;
 import com.sics.flink.connector.yashandb.source.assigner.state.PendingSplitsState;
@@ -14,7 +13,6 @@ import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.StreamSplitTempConvert;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
-import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import com.sics.ystream.result.LogPosition;
 import com.sics.ystream.result.Position;
 import com.sics.ystream.result.SystemChangeNumber;
@@ -24,8 +22,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import org.apache.flink.util.FlinkException;
-import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -106,41 +102,21 @@ public class HybridSplitAssigner implements SplitAssigner {
   }
 
   public YashanDBStreamSplit createStreamSplit() {
-    StartupOptions startupOptions = sourceConfig.getStartupOptions();
 
     Position position;
-    Long startScn = null;
-    switch (startupOptions.startupMode) {
-      case LATEST_OFFSET:
-        try {
-          startScn = YashanDBQueryUtils.displayCurrentScn(sourceConfig);
-          position = new Position(new SystemChangeNumber(startScn), new LogPosition());
-        } catch (FlinkException e) {
-          LOG.error("query current scn error", e);
-          throw new FlinkRuntimeException(e);
-        }
-        break;
-      case INITIAL:
-        position =
-            new Position(
-                new SystemChangeNumber(snapshotSplitAssigner.getStartScn2() + 1),
-                new LogPosition());
-        break;
-      case EARLIEST_OFFSET:
-        position = new Position(new SystemChangeNumber(0), new LogPosition());
-        break;
-      case TIMESTAMP:
-      case SPECIFIC_OFFSETS:
-      default:
-        throw new IllegalStateException("Unsupported startup mode " + startupOptions.startupMode);
-    }
+    position =
+        new Position(
+            new SystemChangeNumber(snapshotSplitAssigner.getStartScn2() + 1), new LogPosition());
     isStreamSplitAssigned = true;
-    return new YashanDBStreamSplit(
-        STREAM_SPLIT_ID,
-        startScn,
-        position,
-        snapshotSplitAssigner.getTableSchemaMap(),
-        snapshotSplitAssigner.getFinishedSplit());
+    streamSplit =
+        new YashanDBStreamSplit(
+            STREAM_SPLIT_ID,
+            snapshotSplitAssigner.getStartScn1(),
+            position,
+            null,
+            snapshotSplitAssigner.getTableSchemaMap(),
+            snapshotSplitAssigner.getFinishedSplit());
+    return streamSplit;
   }
 
   @Override

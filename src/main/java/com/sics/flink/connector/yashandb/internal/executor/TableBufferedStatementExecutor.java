@@ -60,19 +60,10 @@ public final class TableBufferedStatementExecutor implements JdbcBatchStatementE
 
   @Override
   public void executeBatch() throws SQLException {
-    long start = System.currentTimeMillis();
-    LOG.info("start add batch, batch size: {}, batch time: {}", buffer.size(), start);
     for (RowData value : buffer) {
       statementExecutor.addToBatch(value);
     }
-    long batchEnd = System.currentTimeMillis();
-    LOG.info("end batch , batch size: {}, consume time: {}", buffer.size(), batchEnd - start);
     statementExecutor.executeBatch();
-    long executeBatchEnd = System.currentTimeMillis();
-    LOG.info(
-        "end execute , batch size: {}, consume time: {}",
-        buffer.size(),
-        executeBatchEnd - batchEnd);
     buffer.clear();
   }
 

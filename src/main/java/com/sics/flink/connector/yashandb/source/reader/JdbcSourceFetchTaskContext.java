@@ -26,6 +26,7 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
   private YashanDBSourceConfig sourceConfig;
   private YashanDBStreamSplit streamSplit;
   private boolean isRunning = true;
+  private String serverName;
 
   public JdbcSourceFetchTaskContext(YashanDBSourceConfig sourceConfig) throws SQLException {
     this.sourceConfig = sourceConfig;
@@ -68,6 +69,16 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
   @Override
   public Position getStreamOffset(SourceRecord record) {
     return record.getPosition();
+  }
+
+  @Override
+  public String getServerName() {
+    return serverName;
+  }
+
+  @Override
+  public void setServerName(String serverName) {
+    this.serverName = serverName;
   }
 
   @Override

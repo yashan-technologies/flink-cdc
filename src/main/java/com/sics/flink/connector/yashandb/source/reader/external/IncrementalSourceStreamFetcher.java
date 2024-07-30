@@ -44,6 +44,7 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
   private Map<TableId, String> maxSplitHighWatermarkMap;
 
   private static final long READER_CLOSE_TIMEOUT_SECONDS = 30L;
+  private Position position;
 
   public IncrementalSourceStreamFetcher(FetchTask.Context taskContext, int subTaskId) {
     this.taskContext = taskContext;
@@ -59,6 +60,7 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
     this.streamFetchTask = fetchTask;
 
     this.currentStreamSplit = fetchTask.getSplit().asStreamSplit();
+    position = currentStreamSplit.getPosition();
     configureFilter();
     // 配置上下文
     taskContext.configure(currentStreamSplit);
@@ -110,8 +112,12 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
       } else {
         return null;
       }
-
+      if (!sourceRecords.isEmpty()) {
+        position = sourceRecords.get(0).getPosition();
+        LOG.info("position:{}", position);
+      }
       List<SourceRecords> sourceRecordsSet = new ArrayList<>();
+
       sourceRecordsSet.add(new SourceRecords(sourceRecords));
       return sourceRecordsSet.iterator();
     } else {
@@ -119,6 +125,8 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
       if (event != null) {
         if (shouldEmit(event.getRecord())) {
           sourceRecords.add(event.getRecord());
+          position = sourceRecords.get(0).getPosition();
+          LOG.info("position:{}", position);
         } else {
           LOG.debug("{} data change event should not emit", event);
         }
@@ -155,6 +163,16 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
     } catch (Exception e) {
       LOG.error("Close stream fetcher error", e);
     }
+  }
+
+  @Override
+  public Position getPosition() {
+    return position;
+  }
+
+  @Override
+  public String getServerName() {
+    return taskContext.getServerName();
   }
 
   /**

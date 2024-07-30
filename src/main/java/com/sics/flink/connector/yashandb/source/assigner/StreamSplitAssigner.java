@@ -134,12 +134,14 @@ public class StreamSplitAssigner implements SplitAssigner {
       default:
         throw new IllegalStateException("Unsupported startup mode " + startupOptions.startupMode);
     }
-
-    return new YashanDBStreamSplit(
-        STREAM_SPLIT_ID,
-        startScn,
-        new Position(new SystemChangeNumber(startScn), new LogPosition()),
-        null,
-        new ArrayList<>());
+    streamSplit =
+        new YashanDBStreamSplit(
+            STREAM_SPLIT_ID,
+            startScn,
+            new Position(new SystemChangeNumber(startScn + 1), new LogPosition((byte) 0, 0, 0, 0)),
+            null,
+            null,
+            new ArrayList<>());
+    return streamSplit;
   }
 }

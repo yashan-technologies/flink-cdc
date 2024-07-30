@@ -128,10 +128,13 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
       if (this.currentFetcher != null) {
         dataIt = this.currentFetcher.pollSplitRecords();
+        context.setPosition(currentFetcher.getPosition());
+        if (context.getServerName() == null) {
+          context.setServerName(currentFetcher.getServerName());
+        }
       } else {
         this.currentSplitId = null;
       }
-
       return dataIt == null ? this.finishedSplit() : this.forRecords(dataIt);
     } else if (currentFetcher instanceof IncrementalSourceScanFetcher) {
       // (2) try to switch to stream split reading util current snapshot split finished
@@ -141,6 +144,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
         ChangeEventRecords records;
         records = forRecords(dataIt);
         if (((IncrementalSourceScanFetcher) currentFetcher).hasNextElement()) {
+          context.setPosition(currentFetcher.getPosition());
           return records;
         }
         // 有发派的流式split
@@ -151,6 +155,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
         } else {
           records = forRecords(dataIt);
           if (((IncrementalSourceScanFetcher) currentFetcher).hasNextElement()) {
+            context.setPosition(currentFetcher.getPosition());
             return records;
           }
           // 发送新的snapshot
@@ -164,12 +169,14 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
             closeScanFetcher();
           }
         }
+        context.setPosition(currentFetcher.getPosition());
         return records;
       } else {
         //        closeScanFetcher();
         //        return finishedSplit();
         if (context.isHasAssignedStreamSplit()) {
           ChangeEventRecords records = forNewAddedTableFinishedSplit(currentSplitId, dataIt);
+          context.setPosition(currentFetcher.getPosition());
           closeScanFetcher();
           closeStreamFetcher();
           return records;
@@ -180,6 +187,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     } else if (currentFetcher instanceof IncrementalSourceStreamFetcher) {
       // (3) switch to snapshot split reading if there are newly added snapshot splits
       dataIt = currentFetcher.pollSplitRecords();
+      context.setPosition(currentFetcher.getPosition());
       if (dataIt != null) {
         return ChangeEventRecords.forRecords(STREAM_SPLIT_ID, dataIt);
       } else {

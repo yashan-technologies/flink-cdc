@@ -6,6 +6,7 @@ import com.sics.flink.connector.yashandb.source.record.SourceRecord;
 import com.sics.flink.connector.yashandb.source.record.SourceRecords;
 import com.sics.flink.connector.yashandb.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
+import com.sics.ystream.result.Position;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -38,6 +39,7 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
   private YashanDBSnapshotSplit currentSnapshotSplit;
 
   private static final long READER_CLOSE_TIMEOUT_SECONDS = 30L;
+  private Position position;
 
   public IncrementalSourceScanFetcher(FetchTask.Context taskContext, int subtaskId) {
     this.taskContext = taskContext;
@@ -152,6 +154,16 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
     } catch (Exception e) {
       LOG.error("Close scan fetcher error", e);
     }
+  }
+
+  @Override
+  public Position getPosition() {
+    return this.position;
+  }
+
+  @Override
+  public String getServerName() {
+    return taskContext.getServerName();
   }
 
   public ExecutorService getExecutorService() {

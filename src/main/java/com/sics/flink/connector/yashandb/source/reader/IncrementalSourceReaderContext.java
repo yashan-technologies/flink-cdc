@@ -15,6 +15,7 @@ public class IncrementalSourceReaderContext {
   private volatile boolean hasAssignedStreamSplit;
 
   private volatile Position position;
+  private volatile String serverName;
 
   public IncrementalSourceReaderContext(SourceReaderContext sourceReaderContext) {
     this.sourceReaderContext = sourceReaderContext;
@@ -24,6 +25,14 @@ public class IncrementalSourceReaderContext {
 
   public Position getPosition() {
     return position;
+  }
+
+  public String getServerName() {
+    return serverName;
+  }
+
+  public void setServerName(String serverName) {
+    this.serverName = serverName;
   }
 
   public void setPosition(Position position) {

@@ -48,6 +48,7 @@ public class StreamSplitTempConvert {
         streamSplitState.splitId,
         streamSplitState.startScn1,
         of(streamSplitState.position),
+        streamSplitState.serverName,
         streamSplitState.tableSchemas,
         streamSplitState.finishedSnapshotSplit,
         streamSplitState.isFirstStart);

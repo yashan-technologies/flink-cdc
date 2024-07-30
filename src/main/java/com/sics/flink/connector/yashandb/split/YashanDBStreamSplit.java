@@ -3,6 +3,7 @@ package com.sics.flink.connector.yashandb.split;
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.ystream.result.Position;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
@@ -24,6 +25,7 @@ public class YashanDBStreamSplit extends SourceSplitBase {
       String splitId,
       Long startScn1,
       Position position,
+      String serverName,
       Map<TableId, TableSchema> tableSchemas,
       List<YashanDBSnapshotSplit> finishedSnapshotSplit,
       boolean isFirstStart) {
@@ -32,6 +34,7 @@ public class YashanDBStreamSplit extends SourceSplitBase {
     this.position = position;
     this.tableSchemas = tableSchemas;
     this.finishedSnapshotSplit = finishedSnapshotSplit;
+    this.serverName = serverName;
     this.isFirstStart = isFirstStart;
   }
 
@@ -39,9 +42,10 @@ public class YashanDBStreamSplit extends SourceSplitBase {
       String splitId,
       Long startScn1,
       Position position,
+      String serverName,
       Map<TableId, TableSchema> tableSchemas,
       List<YashanDBSnapshotSplit> finishedSnapshotSplit) {
-    this(splitId, startScn1, position, tableSchemas, finishedSnapshotSplit, true);
+    this(splitId, startScn1, position, serverName, tableSchemas, finishedSnapshotSplit, true);
   }
 
   public List<YashanDBSnapshotSplit> getFinishedSnapshotSplit() {
@@ -87,5 +91,26 @@ public class YashanDBStreamSplit extends SourceSplitBase {
 
   public void setSerializedFormCache(@Nullable byte[] serializedFormCache) {
     this.serializedFormCache = serializedFormCache;
+  }
+
+  @Override
+  public String toString() {
+    return "YashanDBStreamSplit{"
+        + "startScn1="
+        + startScn1
+        + ", position="
+        + position
+        + ", serverName='"
+        + serverName
+        + '\''
+        + ", tableSchemas="
+        + tableSchemas
+        + ", serializedFormCache="
+        + Arrays.toString(serializedFormCache)
+        + ", isFirstStart="
+        + isFirstStart
+        + ", finishedSnapshotSplit="
+        + finishedSnapshotSplit
+        + '}';
   }
 }

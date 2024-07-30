@@ -1,5 +1,6 @@
 package com.sics.flink.connector.yashandb.source.reader.external;
 
+import com.sics.ystream.result.Position;
 import java.util.Iterator;
 import javax.annotation.Nullable;
 
@@ -26,4 +27,8 @@ public interface Fetcher<T, Split> {
 
   /** Close the client and releases all resources. */
   void close();
+
+  Position getPosition();
+
+  String getServerName();
 }

@@ -40,6 +40,10 @@ public interface FetchTask<Split> {
 
     Position getStreamOffset(SourceRecord record);
 
+    String getServerName();
+
+    void setServerName(String serverName);
+
     boolean isDataChangeRecord(SourceRecord record);
 
     boolean isRecordBetween(SourceRecord record, Object[] splitStart, Object[] splitEnd);

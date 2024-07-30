@@ -4,6 +4,7 @@ import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.source.reader.JdbcSourceFetchTaskContext;
+import com.sics.flink.connector.yashandb.source.record.ChangeEvent;
 import com.sics.flink.connector.yashandb.source.record.DataChangeEvent;
 import com.sics.flink.connector.yashandb.source.record.DmlChangeEvent;
 import com.sics.flink.connector.yashandb.source.record.MetadataChangeEvent;
@@ -16,14 +17,20 @@ import com.sics.ystream.conf.StartMode;
 import com.sics.ystream.conf.YstreamConfig;
 import com.sics.ystream.exception.YstreamException;
 import com.sics.ystream.exception.YstreamSqlException;
+import com.sics.ystream.metadata.Column;
+import com.sics.ystream.metadata.TableMetadata;
 import com.sics.ystream.result.LcrType;
 import com.sics.ystream.result.Position;
+import com.sics.ystream.result.YstreamChunk;
 import com.sics.ystream.result.YstreamColumn;
 import com.sics.ystream.result.YstreamDml;
 import com.sics.ystream.result.YstreamLcrInterface;
 import com.sics.ystream.result.YstreamMetadata;
 import com.sics.ystream.result.YstreamXactBegin;
 import com.sics.ystream.result.YstreamXactCommit;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -34,6 +41,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+
+import com.sics.ystream.util.ChunkUtil;
 import org.apache.flink.util.FlinkException;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
@@ -63,6 +72,13 @@ public class YstreamReadTask implements ReadTask {
 
   private Map<String, Transaction> transactionCache = new HashMap<>();
   private Position currentPosition;
+  private Map<Integer,byte[]> newChunkCacheMap = new HashMap<>();
+  private Map<Integer,Integer> chunkIdAndDataIdxMap = new HashMap<>();
+  private Map<Integer,YstreamColumn> colIdAndYcolMap = new HashMap<>();
+  private SourceRecord sourceRecordCache ;
+  private String transactionIdCache;
+  private TableMetadata tableMetadataCache;
+  private Integer endColumnId;
 
   public YstreamReadTask(YashanDBSourceConfig sourceConfig) {
     this.sourceConfig = sourceConfig;
@@ -191,7 +207,6 @@ public class YstreamReadTask implements ReadTask {
                 .setStartMode(StartMode.RECOVER)
                 .setServerName(serverName)
                 .build());
-        boot.setAppliedPosition(currentPosition);
         while (!interrupted && context.isRunning()) {
           YstreamRecord next = boot.next();
           if (next != null) {
@@ -214,7 +229,7 @@ public class YstreamReadTask implements ReadTask {
   }
 
   private void processRecord(YstreamRecord ystreamRecord)
-      throws FlinkException, InterruptedException {
+          throws FlinkException, InterruptedException, YstreamSqlException {
     YstreamLcrInterface ystreamLcr = ystreamRecord.getYstreamLcrInterface();
     LcrType lcrType = ystreamRecord.getYstreamLcrInterface().getLcrType();
     switch (lcrType) {
@@ -232,6 +247,15 @@ public class YstreamReadTask implements ReadTask {
         }
         break;
       case YSTREAM_CHUNK:
+        if (ystreamLcr instanceof YstreamChunk) {
+          handleYstreamChunk((YstreamChunk) ystreamLcr, ystreamRecord);
+        } else {
+          throw new FlinkException(
+                  "not support lcrType: "
+                          + lcrType
+                          + ", but class is "
+                          + ystreamLcr.getClass().getName());
+        }
         break;
       case YSTREAM_XACT:
         if (ystreamLcr instanceof YstreamXactBegin) {
@@ -266,6 +290,53 @@ public class YstreamReadTask implements ReadTask {
     }
   }
 
+  /**
+   * 此chunk只存在于after数据中
+   * @param chunk
+   * @param record
+   */
+  private void handleYstreamChunk(YstreamChunk chunk, YstreamRecord record) throws YstreamSqlException {
+    Column column = chunk.getColumn();
+    byte[] bytes = newChunkCacheMap.get(column.getColumnId());
+    byte[] bytes1 = chunk.getBytes();
+    byte[] bytes2 = appendBytes(bytes, bytes1);
+    newChunkCacheMap.put(column.getColumnId(),bytes2);
+    if (chunk.isEnd() && (column.getColumnId() == endColumnId)){
+        ChangeEvent changeEvent = sourceRecordCache.getChangeEvent();
+        DmlChangeEvent dmlChangeEvent = (DmlChangeEvent) changeEvent;
+        Object[] newValues = dmlChangeEvent.getNewValues();
+        for (Map.Entry<Integer, byte[]> entry : newChunkCacheMap.entrySet()) {
+          Integer integer = entry.getKey();
+          byte[] bytes3 = entry.getValue();
+          YstreamColumn column1 = colIdAndYcolMap.get(integer);
+          newValues[chunkIdAndDataIdxMap.get(integer)] = ChunkUtil.parseData(bytes3, column1.getColumn(),
+                  tableMetadataCache.getCharset(),
+                  tableMetadataCache.getNationalCharset());
+        }
+        dmlChangeEvent.setNewValues(newValues);
+        transactionCache.get(transactionIdCache).getEvents().add(sourceRecordCache);
+        // clear cache
+        chunkIdAndDataIdxMap.clear();
+        newChunkCacheMap.clear();
+        colIdAndYcolMap.clear();
+        sourceRecordCache = null;
+        tableMetadataCache = null;
+
+    }
+  }
+
+  private static byte[] appendBytes(byte[] bytes1,byte[] bytes2){
+    try {
+      ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+      byteArrayOutputStream.write(bytes1);
+      byteArrayOutputStream.write(bytes2);
+      return byteArrayOutputStream.toByteArray();
+    } catch (IOException e) {
+      LOGGER.error("append Chunk byte error:{}",e);
+      throw new FlinkRuntimeException("append Chunk byte error",e);
+    }
+  }
+
   private void handleYstreamDml(YstreamDml dml, YstreamRecord record) throws YstreamSqlException {
     String transactionId = String.valueOf(dml.getTransactionId());
     Transaction transaction = transactionCache.get(transactionId);
@@ -278,43 +349,72 @@ public class YstreamReadTask implements ReadTask {
         dml.getOldValues().getColumns().stream()
             .sorted(Comparator.comparing(YstreamColumn::getColId))
             .collect(Collectors.toList());
-    int size = record.getTableMetadata().getColumns().size();
+    int size = (int) record.getTableMetadata().getColumns().stream().filter(column -> !column.isDeleted()).count();
+
     DmlChangeEvent dmlChangeEvent = null;
     Object[] newValues;
     Object[] oldValues;
+    boolean isLob = false;
     switch (dml.getDmlType()) {
       case INSERT:
         newValues = new Object[size];
         for (int i = 0; i < newColumns.size(); i++) {
-          Object data = newColumns.get(i).getData();
+          YstreamColumn column = newColumns.get(i);
+          if (column.isOutRow()){
+            newChunkCacheMap.put(column.getColId(),column.getBytes());
+            isLob = true;
+            endColumnId = column.getColId();
+            chunkIdAndDataIdxMap.put(column.getColId(),i);
+            colIdAndYcolMap.put(column.getColId(),column);
+          }
+          Object data = column.getData();
           newValues[i] = data;
         }
         dmlChangeEvent = new DmlChangeEvent(Operation.DML_I, newValues, null);
         break;
       case UPDATE:
-        newValues = new Object[size];
-        Map<Integer, Object> colDataMap = new HashMap<>();
-        for (YstreamColumn column : newColumns) {
-          colDataMap.put(column.getColId(), column.getData());
+        Map<Integer,Integer> idxAndColIdMap = new HashMap<>();
+        Map<Integer,Integer> colIdAndIdxMap = new HashMap<>();
+        List<Column> columns = record.getTableMetadata().getColumns().stream().filter(column -> !column.isDeleted()).collect(Collectors.toList());
+        for (int i = 0; i < columns.size(); i++) {
+          idxAndColIdMap.put(i,columns.get(i).getColumnId());
+          colIdAndIdxMap.put(columns.get(i).getColumnId(),i);
         }
+        newValues = new Object[size];
         oldValues = new Object[size];
-        for (int i = 0; i < oldColumns.size(); i++) {
-          YstreamColumn column = oldColumns.get(i);
+        Map<Integer, Object> colIdAndDataMap = new HashMap<>();
+        for (YstreamColumn column : newColumns) {
+          int colId = column.getColId();
+          if (column.isOutRow()) {
+            newChunkCacheMap.put(column.getColId(), column.getBytes());
+            isLob = true;
+            endColumnId = column.getColId();
+            colIdAndYcolMap.put(column.getColId(), column);
+            chunkIdAndDataIdxMap.put(colId, colIdAndIdxMap.get(colId));
+          }
+          newValues[colIdAndIdxMap.get(colId)] = column.getData();
+          colIdAndDataMap.put(column.getColId(), column.getData());
+        }
+
+        for (YstreamColumn column : oldColumns) {
           Object data = column.getData();
-          oldValues[i] = data;
-          Object newData = colDataMap.get(column.getColId());
+          int colId = column.getColId();
+          oldValues[colIdAndIdxMap.get(colId)] = data;
+          Object newData = colIdAndDataMap.get(colId);
           if (newData == null) {
-            newValues[i] = data;
+            newValues[colIdAndIdxMap.get(colId)] = data;
           } else {
-            newValues[i] = newData;
+            newValues[colIdAndIdxMap.get(colId)] = newData;
           }
         }
+
         dmlChangeEvent = new DmlChangeEvent(Operation.DML_U, newValues, oldValues);
         break;
       case DELETE:
         oldValues = new Object[size];
         for (int i = 0; i < oldColumns.size(); i++) {
-          Object data = oldColumns.get(i).getData();
+          YstreamColumn column = oldColumns.get(i);
+          Object data = column.getData();
           oldValues[i] = data;
         }
         dmlChangeEvent = new DmlChangeEvent(Operation.DML_D, null, oldValues);
@@ -322,15 +422,28 @@ public class YstreamReadTask implements ReadTask {
       case CHUNK:
         // TODO:
     }
-    SourceRecord sourceRecord =
-        new SourceRecord(
-            tableId,
-            TableSchema.of(tableId, record.getTableMetadata()),
-            dmlChangeEvent.getOp(),
-            dml.getPosition(),
-            dmlChangeEvent);
-    transaction.getEvents().add(sourceRecord);
+    if (isLob) {
+      tableMetadataCache = record.getTableMetadata();
+      sourceRecordCache = new SourceRecord(
+              tableId,
+              TableSchema.of(tableId, record.getTableMetadata()),
+              dmlChangeEvent.getOp(),
+              dml.getPosition(),
+              dmlChangeEvent);
+      transactionIdCache = transactionId;
+    }else {
+      SourceRecord sourceRecord =
+              new SourceRecord(
+                      tableId,
+                      TableSchema.of(tableId, record.getTableMetadata()),
+                      dmlChangeEvent.getOp(),
+                      dml.getPosition(),
+                      dmlChangeEvent);
+      transaction.getEvents().add(sourceRecord);
+    }
   }
+
+//  private void queryLobData()
 
   private void handleYstreamXactBegin(YstreamXactBegin ystreamLcr) {
     String transactionId = String.valueOf(ystreamLcr.getTransactionId());

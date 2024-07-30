@@ -20,17 +20,15 @@ public class TestYashanDBCdc {
             .port(2688)
             .fetchSize(1024)
             .schemaList("TEST")
-            .startupOptions(StartupOptions.initial())
+            .startupOptions(StartupOptions.latest())
             .deserializer(new JsonYstreamDeserializationSchema())
             .username("SYS")
             .password("Cod-2022")
-            .tableList("TEST1.TAB2")
+            .tableList("TEST1.LOB2")
             .readableConfig(config)
             .build();
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-    CheckpointConfig checkpointConfig = env.getCheckpointConfig();
-    checkpointConfig.setExternalizedCheckpointCleanup(
-        CheckpointConfig.ExternalizedCheckpointCleanup.RETAIN_ON_CANCELLATION);
+
     env.fromSource(source, WatermarkStrategy.noWatermarks(), "yashandb source")
         .setParallelism(4)
         .print()

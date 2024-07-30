@@ -1,6 +1,7 @@
 package com.sics.flink.connector.yashandb.source.record;
 
 import java.util.Arrays;
+import java.util.Map;
 
 public class DmlChangeEvent implements ChangeEvent {
   private Operation operation;
@@ -21,6 +22,10 @@ public class DmlChangeEvent implements ChangeEvent {
 
   public Object[] getNewValues() {
     return newValues;
+  }
+
+  public void setNewValues(Object[] newValues) {
+    this.newValues = newValues;
   }
 
   public Object[] getOldValues() {

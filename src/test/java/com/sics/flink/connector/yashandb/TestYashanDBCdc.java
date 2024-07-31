@@ -6,7 +6,6 @@ import com.sics.flink.connector.yashandb.source.deserialization.JsonYstreamDeser
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.configuration.ReadableConfig;
-import org.apache.flink.streaming.api.environment.CheckpointConfig;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
 public class TestYashanDBCdc {

@@ -1,7 +1,6 @@
 package com.sics.flink.connector.yashandb.source.record;
 
 import java.util.Arrays;
-import java.util.Map;
 
 public class DmlChangeEvent implements ChangeEvent {
   private Operation operation;

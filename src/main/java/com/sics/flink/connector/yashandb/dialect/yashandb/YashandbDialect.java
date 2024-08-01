@@ -3,7 +3,7 @@ package com.sics.flink.connector.yashandb.dialect.yashandb;
 import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
 import com.sics.flink.connector.yashandb.dialect.AbstractDialect;
 import com.sics.flink.connector.yashandb.metadata.TableColumn;
-import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
+import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
 import com.yashandb.jdbc.YasTypes;
 import java.util.Arrays;
 import java.util.EnumSet;

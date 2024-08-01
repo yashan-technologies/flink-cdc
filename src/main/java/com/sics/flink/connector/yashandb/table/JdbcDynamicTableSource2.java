@@ -33,8 +33,8 @@ import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnection
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
 import com.sics.flink.connector.yashandb.source.YashanDBSourceBuilder;
-import com.sics.flink.connector.yashandb.source.deserialization.RowDataYstreamDeserializeSchema;
-import com.sics.flink.connector.yashandb.source.deserialization.YstreamDeserializationSchema;
+import com.sics.flink.connector.yashandb.source.cdc.deserialization.RowDataYstreamDeserializeSchema;
+import com.sics.flink.connector.yashandb.source.cdc.deserialization.YstreamDeserializationSchema;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;

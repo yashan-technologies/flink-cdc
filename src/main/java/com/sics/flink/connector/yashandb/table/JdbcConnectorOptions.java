@@ -365,5 +365,74 @@ public class JdbcConnectorOptions {
           .defaultValue(3)
           .withDescription("The maximum allowed retries if a lookup operation fails");
 
+  //  ------------------------------------------- ystream options
+  // ------------------------------------------------------
+  // Ystream options refer to:
+  // https://cod-doc.yasdb.com/yashandb/23.2/zh/%E5%BC%80%E5%8F%91%E6%89%8B%E5%86%8C/YStream%E5%8F%82%E8%80%83%E6%89%8B%E5%86%8C/YStream%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BD%BF%E7%94%A8%E4%BB%8B%E7%BB%8D.html
+
+  public static final ConfigOption<Integer> YSTREAM_PARALLEL =
+      ConfigOptions.key("ystream.parallel")
+          .intType()
+          .defaultValue(4)
+          .withDescription(
+              "Redo parses the concurrent number of threads. Increasing the concurrent number of parsing threads can improve performance "
+                  + "but will consume more resources. Please configure this value reasonably.");
+
+  public static final ConfigOption<Integer> YSTREAM_TXN_AGE_SPILL_THRESHOLD =
+      ConfigOptions.key("ystream.txnAgeSpillThreshold")
+          .intType()
+          .defaultValue(600)
+          .withDescription(
+              "The time threshold triggered by LCR overflow, in seconds. "
+                  + "During the parsing process, if a transaction is not committed for a long time and the waiting time exceeds this value, "
+                  + "the transaction's LCR will overflow to the system table for persistence and memory release. "
+                  + "The logs corresponding to such LCR do not need to be parsed repeatedly, and users can clean up the archived logs as needed.");
+
+  public static final ConfigOption<String> YSTREAM_TXN_LCR_SPILL_THRESHOLD =
+      ConfigOptions.key("ystream.txnLcrSpillThreshold")
+          .stringType()
+          .defaultValue("128M")
+          .withDescription(
+              "The memory usage threshold triggered by LCR overflow, measured in bytes. "
+                  + "During the parsing process, if a transaction occupies more than this value of memory, "
+                  + "its LCR will overflow to the system table for persistence and release of memory. "
+                  + "The logs corresponding to such LCR do not need to be parsed repeatedly, "
+                  + "and users can clean up the archived logs as needed.");
+
+  public static final ConfigOption<Integer> YSTREAM_CHECKPOINT_INTERVAL =
+      ConfigOptions.key("ystream.checkpointInterval")
+          .intType()
+          .defaultValue(3)
+          .withDescription(
+              "The interval between checkpoint executions, measured in seconds. "
+                  + "Each checkpoint will persist the latest restart recovery point in the system table. "
+                  + "After setting the latest applied position on the client side, "
+                  + "it needs to wait for a checkpoint interval before it can be perceived by the database.");
+
+  public static final ConfigOption<Integer> YSTREAM_QUEUE_SIZE =
+      ConfigOptions.key("ystream.queueSize")
+          .intType()
+          .defaultValue(128)
+          .withDescription(
+              "The length of the YStream client's built-in "
+                  + "blocking queue is directly obtained from this queue when retrieving incremental logical logs,"
+                  + " with a default value of 128.");
+
+  public static final ConfigOption<Integer> YSTREAM_POLL_TIMEOUT =
+      ConfigOptions.key("ystream.pollTimeout")
+          .intType()
+          .defaultValue(10)
+          .withDescription(
+              "The timeout (in seconds) for obtaining the next result from the blocking queue,"
+                  + " with a default value of 10.");
+
+  public static final ConfigOption<Integer> YSTREAM_CLIENT_RESPONSE_TIMEOUT =
+      ConfigOptions.key("ystream.clientResponseTimeout")
+          .intType()
+          .defaultValue(60)
+          .withDescription(
+              "The maximum time (in seconds) that the YStream server can wait for a response from the YStream client,"
+                  + " with a default value of 60.\n");
+
   private JdbcConnectorOptions() {}
 }

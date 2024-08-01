@@ -2,7 +2,7 @@ package com.sics.flink.connector.yashandb;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
-import com.sics.flink.connector.yashandb.source.deserialization.JsonYstreamDeserializationSchema;
+import com.sics.flink.connector.yashandb.source.cdc.deserialization.JsonYstreamDeserializationSchema;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.configuration.ReadableConfig;

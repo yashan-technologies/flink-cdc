@@ -1,11 +1,10 @@
 package com.sics.flink.connector.yashandb.source.assigner.splitter;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfigFactory;
 import com.sics.flink.connector.yashandb.metadata.TableId;
-import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
+import com.sics.flink.connector.yashandb.source.cdc.assigner.splitter.YashanDBChunkSplitter;
+import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
 import java.util.List;
 import org.junit.Test;
 

@@ -1,9 +1,9 @@
 package com.sics.flink.connector.yashandb.source;
 
-import com.sics.flink.connector.yashandb.split.SourceSplitBase;
-import com.sics.flink.connector.yashandb.split.StreamSplitTempConvert;
-import com.sics.flink.connector.yashandb.split.YashanDBSnapshotSplit;
-import com.sics.flink.connector.yashandb.split.YashanDBStreamSplit;
+import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
+import com.sics.flink.connector.yashandb.source.cdc.split.StreamSplitTempConvert;
+import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
+import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

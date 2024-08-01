@@ -22,8 +22,8 @@ import static org.apache.flink.util.Preconditions.checkArgument;
 import static org.apache.flink.util.Preconditions.checkNotNull;
 
 import com.sics.flink.connector.yashandb.constant.Constant;
+import com.sics.flink.connector.yashandb.utils.StatementUtils;
 import com.yashandb.jdbc.YasConnection;
-import com.yashandb.jdbc.YasStatement;
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.sql.Array;
@@ -283,9 +283,7 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
       indexMapping[i + fieldNamesLength] = new int[] {i + numberOfNameBasedParams + 1};
     }
     PreparedStatement preparedStatement = connection.prepareStatement(parsedSQL);
-    if (sql.contains("BULKLOAD DEDUPLICATE") && preparedStatement instanceof YasStatement) {
-      ((YasStatement) preparedStatement).setIsBatchError(true);
-    }
+    StatementUtils.setBatchError(preparedStatement, Constant.IS_BATCH_ERROR);
 
     return new FieldNamedPreparedStatementImpl(
         preparedStatement,

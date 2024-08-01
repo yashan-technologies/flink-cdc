@@ -122,7 +122,7 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     validateConfigOptions(config, context.getClassLoader());
     validateDataTypeWithJdbcDialect(
         context.getPhysicalRowDataType(), config.get(URL), context.getClassLoader());
-    return new JdbcDynamicTableSource2(
+    return new JdbcDynamicTableSource(
         config,
         getJdbcOptions(helper.getOptions(), context.getClassLoader()),
         getJdbcReadOptions(helper.getOptions()),
@@ -233,6 +233,8 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     requiredOptions.add(URL);
     requiredOptions.add(TABLE_NAME);
     requiredOptions.add(SCHEMA_NAME);
+    requiredOptions.add(USERNAME);
+    requiredOptions.add(PASSWORD);
     return requiredOptions;
   }
 
@@ -240,8 +242,6 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
   public Set<ConfigOption<?>> optionalOptions() {
     Set<ConfigOption<?>> optionalOptions = new HashSet<>();
     optionalOptions.add(DRIVER);
-    optionalOptions.add(USERNAME);
-    optionalOptions.add(PASSWORD);
     optionalOptions.add(INVERT_BIT_TYPE_DATA);
     optionalOptions.add(BULK_LOAD_ENABLE);
     optionalOptions.add(SCAN_PARTITION_COLUMN);

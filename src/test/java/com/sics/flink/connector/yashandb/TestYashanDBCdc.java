@@ -1,6 +1,7 @@
 package com.sics.flink.connector.yashandb;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
+import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
 import com.sics.flink.connector.yashandb.source.cdc.deserialization.JsonYstreamDeserializationSchema;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
@@ -24,7 +25,8 @@ public class TestYashanDBCdc {
             .username("SYS")
             .password("Cod-2022")
             .tableList("TEST1.LOB2")
-            .readableConfig(config)
+            .ystreamOptions(YstreamOptions.defaultOption)
+            .ystreamServerName("test142")
             .build();
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
 

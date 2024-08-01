@@ -432,7 +432,14 @@ public class JdbcConnectorOptions {
           .defaultValue(60)
           .withDescription(
               "The maximum time (in seconds) that the YStream server can wait for a response from the YStream client,"
-                  + " with a default value of 60.\n");
+                  + " with a default value of 60.");
+
+  public static final ConfigOption<String> YSTREAM_SERVER_NAME =
+      ConfigOptions.key("ystream.serverName")
+          .stringType()
+          .noDefaultValue()
+          .withDescription(
+              "ystream服务名，用于启动ystream服务的，请保证该名称在”SELECT SERVER_NAME  FROM \"V_$YSTREAM_SERVER\"“中不会重复。");
 
   private JdbcConnectorOptions() {}
 }

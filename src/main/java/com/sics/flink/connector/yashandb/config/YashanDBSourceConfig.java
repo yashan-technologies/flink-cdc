@@ -1,10 +1,10 @@
 package com.sics.flink.connector.yashandb.config;
 
+import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
 import java.io.Serializable;
 import java.time.Duration;
 import java.util.List;
 import javax.annotation.Nullable;
-import org.apache.flink.configuration.ReadableConfig;
 
 public class YashanDBSourceConfig implements Serializable {
   private static final long serialVersionUID = 1121212L;
@@ -33,10 +33,11 @@ public class YashanDBSourceConfig implements Serializable {
   protected final boolean closeIdleReaders;
   protected final boolean skipSnapshotBackfill;
   protected final boolean isScanNewlyAddedTableEnabled;
-
-  protected final ReadableConfig readableConfig;
+  protected final int maxQueueSize;
 
   private String url;
+  private final YstreamOptions ystreamOptions;
+  private final String ystreamServerName;
 
   public YashanDBSourceConfig(
       String driverClassName,
@@ -62,7 +63,9 @@ public class YashanDBSourceConfig implements Serializable {
       boolean closeIdleReaders,
       boolean skipSnapshotBackfill,
       boolean isScanNewlyAddedTableEnabled,
-      ReadableConfig readableConfig) {
+      int maxQueueSize,
+      String ystreamServerName,
+      YstreamOptions ystreamOptions) {
     this.driverClassName = driverClassName;
     this.hostname = hostname;
     this.port = port;
@@ -72,6 +75,9 @@ public class YashanDBSourceConfig implements Serializable {
     this.schemaList = schemaList;
     this.tableList = tableList;
     this.fetchSize = fetchSize;
+    this.maxQueueSize = maxQueueSize;
+    this.ystreamServerName = ystreamServerName;
+    this.ystreamOptions = ystreamOptions;
     this.url = String.format("jdbc:yasdb://%s:%s/test", hostname, port);
     this.serverTimeZone = serverTimeZone;
     this.connectTimeout = connectTimeout;
@@ -87,7 +93,6 @@ public class YashanDBSourceConfig implements Serializable {
     this.closeIdleReaders = closeIdleReaders;
     this.skipSnapshotBackfill = skipSnapshotBackfill;
     this.isScanNewlyAddedTableEnabled = isScanNewlyAddedTableEnabled;
-    this.readableConfig = readableConfig;
   }
 
   public String getDriverClassName() {
@@ -182,8 +187,16 @@ public class YashanDBSourceConfig implements Serializable {
     return isScanNewlyAddedTableEnabled;
   }
 
-  public ReadableConfig getReadableConfig() {
-    return readableConfig;
+  public int getMaxQueueSize() {
+    return maxQueueSize;
+  }
+
+  public YstreamOptions getYstreamOptions() {
+    return ystreamOptions;
+  }
+
+  public String getYstreamServerName() {
+    return ystreamServerName;
   }
 
   public String getUrl() {

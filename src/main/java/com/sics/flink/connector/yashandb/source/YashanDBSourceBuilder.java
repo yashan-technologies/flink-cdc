@@ -3,13 +3,12 @@ package com.sics.flink.connector.yashandb.source;
 import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfigFactory;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
+import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
 import com.sics.flink.connector.yashandb.source.cdc.deserialization.YstreamDeserializationSchema;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
 import java.time.Duration;
-import java.util.Properties;
 import javax.annotation.Nullable;
 import org.apache.flink.annotation.Internal;
-import org.apache.flink.configuration.ReadableConfig;
 
 @Internal
 public class YashanDBSourceBuilder<T> {
@@ -137,14 +136,24 @@ public class YashanDBSourceBuilder<T> {
     return this;
   }
 
-  public YashanDBSourceBuilder<T> readableConfig(ReadableConfig readableConfig) {
-    this.configFactory.readableConfig(readableConfig);
-    return this;
-  }
-
   /** The max retry times to get connection. */
   public YashanDBSourceBuilder<T> connectMaxRetries(int connectMaxRetries) {
     this.configFactory.connectMaxRetries(connectMaxRetries);
+    return this;
+  }
+
+  public YashanDBSourceBuilder<T> maxQueueSize(int maxQueueSize) {
+    this.configFactory.maxQueueSize(maxQueueSize);
+    return this;
+  }
+
+  public YashanDBSourceBuilder<T> ystreamServerName(String ystreamServerName) {
+    this.configFactory.ystreamServerName(ystreamServerName);
+    return this;
+  }
+
+  public YashanDBSourceBuilder<T> ystreamOptions(YstreamOptions ystreamOptions) {
+    this.configFactory.ystreamOptions(ystreamOptions);
     return this;
   }
 
@@ -172,12 +181,6 @@ public class YashanDBSourceBuilder<T> {
    */
   public YashanDBSourceBuilder<T> chunkKeyColumn(String chunkKeyColumn) {
     this.configFactory.chunkKeyColumn(chunkKeyColumn);
-    return this;
-  }
-
-  /** The Debezium Oracle connector properties. For example, "snapshot.mode". */
-  public YashanDBSourceBuilder<T> debeziumProperties(Properties properties) {
-    this.configFactory.debeziumProperties(properties);
     return this;
   }
 

@@ -1,14 +1,13 @@
 package com.sics.flink.connector.yashandb.config;
 
 import com.sics.flink.connector.yashandb.constant.Constant;
+import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
 import com.sics.flink.connector.yashandb.table.JdbcConnectorOptions;
 import java.io.Serializable;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Properties;
 import javax.annotation.Nullable;
-import org.apache.flink.configuration.ReadableConfig;
 
 public class YashanDBSourceConfigFactory implements Serializable {
   private static final long serialVersionUID = 1L;
@@ -35,9 +34,10 @@ public class YashanDBSourceConfigFactory implements Serializable {
   protected Duration connectTimeout = JdbcConnectorOptions.CONNECT_TIMEOUT.defaultValue();
   protected int connectMaxRetries = JdbcConnectorOptions.CONNECT_MAX_RETRIES.defaultValue();
   protected int connectionPoolSize = JdbcConnectorOptions.CONNECTION_POOL_SIZE.defaultValue();
-  protected Properties dbzProperties;
+  protected int maxQueueSize = JdbcConnectorOptions.MAX_QUEUE_SIZE.defaultValue();
+  protected YstreamOptions ystreamOptions = YstreamOptions.defaultOption;
+  protected String ystreamServerName;
   protected String chunkKeyColumn;
-  private ReadableConfig readableConfig;
   protected boolean skipSnapshotBackfill =
       JdbcConnectorOptions.SCAN_INCREMENTAL_SNAPSHOT_BACKFILL_SKIP.defaultValue();
   protected boolean scanNewlyAddedTableEnabled =
@@ -162,11 +162,6 @@ public class YashanDBSourceConfigFactory implements Serializable {
     return this;
   }
 
-  public YashanDBSourceConfigFactory readableConfig(ReadableConfig readableConfig) {
-    this.readableConfig = readableConfig;
-    return this;
-  }
-
   /** The connection pool size. */
   public YashanDBSourceConfigFactory connectionPoolSize(int connectionPoolSize) {
     this.connectionPoolSize = connectionPoolSize;
@@ -179,15 +174,26 @@ public class YashanDBSourceConfigFactory implements Serializable {
     return this;
   }
 
-  /** Whether the {@link YashanDBSourceConfig} should output the schema changes or not. */
-  public YashanDBSourceConfigFactory includeSchemaChanges(boolean includeSchemaChanges) {
-    this.includeSchemaChanges = includeSchemaChanges;
+  /** The fetch task max queue size. */
+  public YashanDBSourceConfigFactory maxQueueSize(int maxQueueSize) {
+    this.maxQueueSize = maxQueueSize;
     return this;
   }
 
-  /** The Debezium connector properties. For example, "snapshot.mode". */
-  public YashanDBSourceConfigFactory debeziumProperties(Properties properties) {
-    this.dbzProperties = properties;
+  /** The ystream options. */
+  public YashanDBSourceConfigFactory ystreamOptions(YstreamOptions ystreamOptions) {
+    this.ystreamOptions = ystreamOptions;
+    return this;
+  }
+
+  public YashanDBSourceConfigFactory ystreamServerName(String ystreamServerName) {
+    this.ystreamServerName = ystreamServerName;
+    return this;
+  }
+
+  /** Whether the {@link YashanDBSourceConfig} should output the schema changes or not. */
+  public YashanDBSourceConfigFactory includeSchemaChanges(boolean includeSchemaChanges) {
+    this.includeSchemaChanges = includeSchemaChanges;
     return this;
   }
 
@@ -281,6 +287,8 @@ public class YashanDBSourceConfigFactory implements Serializable {
         closeIdleReaders,
         skipSnapshotBackfill,
         scanNewlyAddedTableEnabled,
-        readableConfig);
+        maxQueueSize,
+        ystreamServerName,
+        ystreamOptions);
   }
 }

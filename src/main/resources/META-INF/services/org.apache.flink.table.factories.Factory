@@ -15,3 +15,4 @@
 
 
 com.sics.flink.connector.yashandb.table.JdbcDynamicTableFactory
+com.sics.flink.connector.yashandb.table.YashanDBCdcDynamicTableFactory

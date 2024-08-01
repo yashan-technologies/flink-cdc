@@ -1,6 +1,7 @@
 package com.sics.flink.connector.yashandb.source.cdc.ystream;
 
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
+import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.source.cdc.reader.JdbcSourceFetchTaskContext;
@@ -142,7 +143,7 @@ public class YstreamReadTask implements ReadTask {
 
   private void recoverStart(JdbcSourceFetchTaskContext context) throws SQLException {
     // 查看serverName状态
-    this.serverName = context.getStreamSplit().getServerName();
+    this.serverName = sourceConfig.getYstreamServerName();
     context.setServerName(serverName);
     LOGGER.info("recover start for server: {}", serverName);
     LOGGER.info("stream split:{}", context.getStreamSplit());
@@ -157,16 +158,6 @@ public class YstreamReadTask implements ReadTask {
       }
     }
     LOGGER.info("ystream serverName:{} status:{}", serverName, status);
-    String startServer = String.format(YSTREAM_START_SERVER_FORMAT, serverName);
-    try {
-      if (!status.equals("STARTED") && !status.equals("RUNNING")) {
-        LOGGER.info("execute start server:{}", startServer);
-        statement.execute(startServer);
-      }
-    } catch (SQLException e) {
-      throw new FlinkRuntimeException(
-          "ystream serverName:" + serverName + " fail execute sql: " + startServer);
-    }
 
     try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
       boot.open(
@@ -178,6 +169,9 @@ public class YstreamReadTask implements ReadTask {
               .setDeserializer(new YstreamDeserializer())
               .setRecoverPosition(context.getStreamSplit().getPosition())
               .setStartMode(StartMode.RECOVER)
+              .setPollTimeout(sourceConfig.getYstreamOptions().getPollTimeout())
+              .setClientResponseTimeout(sourceConfig.getYstreamOptions().getClientResponseTimeout())
+              .setQueueSize(sourceConfig.getYstreamOptions().getQueueSize())
               .setServerName(serverName)
               .build());
       while (!interrupted && context.isRunning()) {
@@ -194,62 +188,57 @@ public class YstreamReadTask implements ReadTask {
   }
 
   private void firstStart(JdbcSourceFetchTaskContext context) {
-    this.serverName = RandomServerNameGenerator.generateRandomString();
-    context.getStreamSplit().setServerName(serverName);
-    LOGGER.info("ystream serverName: {}", serverName);
+    this.serverName = sourceConfig.getYstreamServerName();
+    LOGGER.info("ystream serverName: {}", sourceConfig.getYstreamServerName());
     LOGGER.info("stream split:{}", context.getStreamSplit());
     // 创建YStream Server
     LOGGER.info("初始化 Ystream 服务");
-    try {
-      String createServer =
-          String.format(
-              YSTREAM_CREATE_SERVER_FORMAT,
-              serverName,
-              sourceConfig.getUsername(),
-              context.getStreamSplit().getStartScn1());
-      LOGGER.info("start create ystream server : {}", createServer);
-      statement.execute(createServer);
-      context.setServerName(serverName);
-      context.getStreamSplit().setFirstStart(false);
-      // 指定表名
-      String addTable =
-          String.format(YSTREAM_ADD_TABLES_FORMAT, serverName, String.join(",", tableList), null);
-      LOGGER.info("start execute :{}", addTable);
-      statement.execute(addTable);
-      // 启动YStream Server。
-      String startServer = String.format(YSTREAM_START_SERVER_FORMAT, serverName);
-      LOGGER.info("execute start server:{}", startServer);
-      statement.execute(startServer);
-      try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
+    YashandbDialect dialect = new YashandbDialect();
+    List<String> prepareSql =
+        dialect.getYstreamPrepareSql(
+            sourceConfig.getYstreamServerName(),
+            sourceConfig.getUsername(),
+            context.getStreamSplit().getStartScn1(),
+            sourceConfig.getSchemaList(),
+            sourceConfig.getTableList(),
+            sourceConfig.getYstreamOptions());
 
-        boot.open(
-            YstreamConfig.<YstreamRecord>builder()
-                .setHost(sourceConfig.getHostname())
-                .setPort(String.valueOf(sourceConfig.getPort()))
-                .setUser(sourceConfig.getUsername())
-                .setPassword(sourceConfig.getPassword())
-                .setDeserializer(new YstreamDeserializer())
-                .setRecoverPosition(context.getStreamSplit().getPosition())
-                .setStartMode(StartMode.RECOVER)
-                .setServerName(serverName)
-                .build());
-        while (!interrupted && context.isRunning()) {
-          YstreamRecord next = boot.next();
-          if (next != null) {
-            processRecord(next);
-          }
-        }
-      } catch (YstreamException | FlinkException e) {
-        throw new RuntimeException(e);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
+    for (String sql : prepareSql) {
+      try {
+        statement.execute(sql);
+      } catch (SQLException e) {
+        LOGGER.error("初始化Ystream 服务失败, 执行SQL:{}", sql, e);
+        interrupted = true;
+        throw new FlinkRuntimeException("初始化Ystream 服务失败, 执行SQL:" + sql, e);
       }
-    } catch (SQLException e) {
+    }
+
+    try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
+      boot.open(
+          YstreamConfig.<YstreamRecord>builder()
+              .setHost(sourceConfig.getHostname())
+              .setPort(String.valueOf(sourceConfig.getPort()))
+              .setUser(sourceConfig.getUsername())
+              .setPassword(sourceConfig.getPassword())
+              .setDeserializer(new YstreamDeserializer())
+              .setRecoverPosition(context.getStreamSplit().getPosition())
+              .setStartMode(StartMode.RECOVER)
+              .setServerName(serverName)
+              .setPollTimeout(sourceConfig.getYstreamOptions().getPollTimeout())
+              .setClientResponseTimeout(sourceConfig.getYstreamOptions().getClientResponseTimeout())
+              .setQueueSize(sourceConfig.getYstreamOptions().getQueueSize())
+              .build());
+      while (!interrupted && context.isRunning()) {
+        YstreamRecord next = boot.next();
+        if (next != null) {
+          processRecord(next);
+        }
+      }
+    } catch (YstreamException | FlinkException e) {
       interrupted = true;
-      throw new FlinkRuntimeException(e);
-    } catch (RuntimeException e) {
-      e.printStackTrace();
-      interrupted = true;
+      throw new RuntimeException(e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
     }
   }
 
@@ -601,11 +590,6 @@ public class YstreamReadTask implements ReadTask {
     interrupted = true;
     LOGGER.info("start drop server:{}", serverName);
     context.getStreamSplit().setPosition(currentPosition);
-    try {
-      statement.execute(String.format(YSTREAM_STOP_SERVER_FORMAT, serverName));
-    } catch (SQLException e) {
-      LOGGER.warn("stop serverName:{} error", serverName, e);
-    }
 
     try {
       statement.close();

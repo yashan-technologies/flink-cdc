@@ -7,7 +7,6 @@ import com.sics.flink.connector.yashandb.source.cdc.record.DataChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
-import com.sics.flink.connector.yashandb.table.JdbcConnectorOptions;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import com.sics.ystream.result.Position;
 import java.sql.Connection;
@@ -41,9 +40,7 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
   public void configure(SourceSplitBase sourceSplit) {
     // initial stateful objects
 
-    this.queue =
-        new ArrayBlockingQueue<>(
-            sourceConfig.getReadableConfig().get(JdbcConnectorOptions.MAX_QUEUE_SIZE));
+    this.queue = new ArrayBlockingQueue<>(sourceConfig.getMaxQueueSize());
     if (sourceSplit.isStreamSplit()) {
       this.streamSplit = sourceSplit.asStreamSplit();
     }

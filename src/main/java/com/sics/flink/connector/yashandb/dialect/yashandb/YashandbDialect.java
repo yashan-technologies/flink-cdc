@@ -2,15 +2,19 @@ package com.sics.flink.connector.yashandb.dialect.yashandb;
 
 import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
 import com.sics.flink.connector.yashandb.dialect.AbstractDialect;
+import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
 import com.sics.flink.connector.yashandb.metadata.TableColumn;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
 import com.yashandb.jdbc.YasTypes;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
+import org.apache.commons.collections.CollectionUtils;
 import org.apache.flink.table.types.logical.LogicalTypeRoot;
 import org.apache.flink.table.types.logical.RowType;
 import org.apache.flink.util.FlinkRuntimeException;
@@ -79,10 +83,11 @@ public class YashandbDialect extends AbstractDialect {
 
   @Override
   public String quoteIdentifier(String identifier) {
-    if (identifier.startsWith("\"")) {
-      return identifier;
-    }
     return "\"" + identifier + "\"";
+  }
+
+  public String quoteStringClause(String string) {
+    return "'" + string + "'";
   }
 
   @Override
@@ -191,6 +196,41 @@ public class YashandbDialect extends AbstractDialect {
   @Override
   public Optional<Range> timestampPrecisionRange() {
     return Optional.of(Range.of(MIN_TIMESTAMP_PRECISION, MAX_TIMESTAMP_PRECISION));
+  }
+
+  public List<String> getYstreamPrepareSql(
+      String serverName,
+      String linkUser,
+      @Nullable Long startScn,
+      @Nullable List<String> schema,
+      @Nullable List<String> tables,
+      YstreamOptions options) {
+    // Ystream limit the number of tables, to be resolved.
+    return Arrays.asList(
+        String.format(
+            "EXEC DBMS_YSTREAM_ADM.CREATE('%s', '%s', %s)",
+            serverName, linkUser, startScn == null ? "null" : startScn),
+        String.format(
+            "EXEC DBMS_YSTREAM_ADM.ADD_TABLES('%s', %s, %s)",
+            serverName,
+            CollectionUtils.isEmpty(tables) ? "null" : quoteStringClause(String.join(",", tables)),
+            CollectionUtils.isEmpty(schema)
+                ? null
+                : quoteStringClause(
+                    schema.stream().map(this::quoteIdentifier).collect(Collectors.joining(",")))),
+        String.format(
+            "EXEC DBMS_YSTREAM_ADM.SET_PARAMETER('%s', '%s', '%s')",
+            serverName, "PARALLELISM", options.getYstreamParallel()),
+        String.format(
+            "EXEC DBMS_YSTREAM_ADM.SET_PARAMETER('%s', '%s', '%s')",
+            serverName, "TXN_AGE_SPILL_THRESHOLD", options.getTxnAgeSpillThreshold()),
+        String.format(
+            "EXEC DBMS_YSTREAM_ADM.SET_PARAMETER('%s', '%s', '%s')",
+            serverName, "TXN_LCR_SPILL_THRESHOLD", options.getTxnLcrSpillThreshold()),
+        String.format(
+            "EXEC DBMS_YSTREAM_ADM.SET_PARAMETER('%s', '%s', '%s')",
+            serverName, "CHECKPOINT_INTERVAL", options.getCheckpointInterval()),
+        String.format("EXEC DBMS_YSTREAM_ADM.START('%s')", serverName));
   }
 
   public String generateSplitQuerySql(YashanDBSnapshotSplit snapshotSplit) {

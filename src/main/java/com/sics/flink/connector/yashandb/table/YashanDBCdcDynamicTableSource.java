@@ -20,6 +20,7 @@ package com.sics.flink.connector.yashandb.table;
 
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.CONNECT_TIMEOUT;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.HOSTNAME;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.MAX_QUEUE_SIZE;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.PORT;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_FETCH_SIZE;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_INCREMENTAL_SNAPSHOT_CHUNK_KEY_COLUMN;
@@ -27,10 +28,12 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_STARTUP_MODE;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SPLIT_KEY_EVEN_DISTRIBUTION_FACTOR_LOWER_BOUND;
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SPLIT_KEY_EVEN_DISTRIBUTION_FACTOR_UPPER_BOUND;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.YSTREAM_SERVER_NAME;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
+import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
 import com.sics.flink.connector.yashandb.source.YashanDBSourceBuilder;
 import com.sics.flink.connector.yashandb.source.cdc.deserialization.RowDataYstreamDeserializeSchema;
@@ -72,15 +75,15 @@ import org.apache.flink.util.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** A {@link DynamicTableSource} for JDBC. */
+/** A {@link DynamicTableSource} for YashanDB. */
 @Internal
-public class JdbcDynamicTableSource2
+public class YashanDBCdcDynamicTableSource
     implements ScanTableSource,
         LookupTableSource,
         SupportsProjectionPushDown,
         SupportsLimitPushDown,
         SupportsFilterPushDown {
-  private static final Logger LOG = LoggerFactory.getLogger(JdbcDynamicTableSource2.class);
+  private static final Logger LOG = LoggerFactory.getLogger(YashanDBCdcDynamicTableSource.class);
 
   private final InternalJdbcConnectionOptions options;
   private final JdbcReadOptions readOptions;
@@ -94,7 +97,7 @@ public class JdbcDynamicTableSource2
   private Serializable[] pushdownParams = new Serializable[0];
   private ReadableConfig config;
 
-  public JdbcDynamicTableSource2(
+  public YashanDBCdcDynamicTableSource(
       ReadableConfig config,
       InternalJdbcConnectionOptions options,
       JdbcReadOptions readOptions,
@@ -173,7 +176,9 @@ public class JdbcDynamicTableSource2
             .distributionFactorUpper(config.get(SPLIT_KEY_EVEN_DISTRIBUTION_FACTOR_UPPER_BOUND))
             .distributionFactorLower(config.get(SPLIT_KEY_EVEN_DISTRIBUTION_FACTOR_LOWER_BOUND))
             .chunkKeyColumn(config.get(SCAN_INCREMENTAL_SNAPSHOT_CHUNK_KEY_COLUMN))
-            .readableConfig(config)
+            .ystreamOptions(YstreamOptions.getYstreamOptions(config))
+            .maxQueueSize(config.get(MAX_QUEUE_SIZE))
+            .ystreamServerName(config.get(YSTREAM_SERVER_NAME))
             .build();
     return SourceProvider.of(incrementalSource);
   }
@@ -222,8 +227,8 @@ public class JdbcDynamicTableSource2
 
   @Override
   public DynamicTableSource copy() {
-    JdbcDynamicTableSource2 newSource =
-        new JdbcDynamicTableSource2(
+    YashanDBCdcDynamicTableSource newSource =
+        new YashanDBCdcDynamicTableSource(
             config, options, readOptions, lookupMaxRetryTimes, cache, physicalRowDataType);
     newSource.resolvedPredicates = new ArrayList<>(this.resolvedPredicates);
     newSource.pushdownParams = Arrays.copyOf(this.pushdownParams, this.pushdownParams.length);
@@ -240,10 +245,10 @@ public class JdbcDynamicTableSource2
     if (this == o) {
       return true;
     }
-    if (!(o instanceof JdbcDynamicTableSource2)) {
+    if (!(o instanceof YashanDBCdcDynamicTableSource)) {
       return false;
     }
-    JdbcDynamicTableSource2 that = (JdbcDynamicTableSource2) o;
+    YashanDBCdcDynamicTableSource that = (YashanDBCdcDynamicTableSource) o;
     return Objects.equals(options, that.options)
         && Objects.equals(readOptions, that.readOptions)
         && Objects.equals(lookupMaxRetryTimes, that.lookupMaxRetryTimes)

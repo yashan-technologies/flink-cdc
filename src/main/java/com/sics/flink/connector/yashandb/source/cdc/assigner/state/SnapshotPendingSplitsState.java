@@ -6,19 +6,20 @@ import com.sics.flink.connector.yashandb.source.cdc.assigner.AssignerStatus;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class SnapshotPendingSplitsState extends PendingSplitsState {
   private static final long serialVersionUID = 1L;
-  private List<TableId> tableIds;
-  private List<YashanDBSnapshotSplit> snapshotSplitsCache;
-  private Map<String, YashanDBSnapshotSplit> assignedSplits;
-  private Map<String, YashanDBSnapshotSplit> finishedSplit;
-  private Map<TableId, TableSchema> tableSchemaMap;
-  private boolean isGenerateSplit;
-  private AssignerStatus assignerStatus;
-  private Long startScn1;
+  private final List<TableId> tableIds;
+  private final List<YashanDBSnapshotSplit> snapshotSplitsCache;
+  private final Map<String, YashanDBSnapshotSplit> assignedSplits;
+  private final Map<String, YashanDBSnapshotSplit> finishedSplit;
+  private final Map<TableId, TableSchema> tableSchemaMap;
+  private final boolean isGenerateSplit;
+  private final AssignerStatus assignerStatus;
+  private final Long startScn1;
 
-  private Long startScn2;
+  private final Long startScn2;
 
   public SnapshotPendingSplitsState(
       List<TableId> tableIds,
@@ -75,6 +76,38 @@ public class SnapshotPendingSplitsState extends PendingSplitsState {
 
   public Long getStartScn2() {
     return startScn2;
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (this == o) return true;
+    if (o == null || getClass() != o.getClass()) return false;
+
+    SnapshotPendingSplitsState that = (SnapshotPendingSplitsState) o;
+
+    if (isGenerateSplit != that.isGenerateSplit) return false;
+    if (!Objects.equals(tableIds, that.tableIds)) return false;
+    if (!Objects.equals(snapshotSplitsCache, that.snapshotSplitsCache)) return false;
+    if (!Objects.equals(assignedSplits, that.assignedSplits)) return false;
+    if (!Objects.equals(finishedSplit, that.finishedSplit)) return false;
+    if (!Objects.equals(tableSchemaMap, that.tableSchemaMap)) return false;
+    if (assignerStatus != that.assignerStatus) return false;
+    if (!Objects.equals(startScn1, that.startScn1)) return false;
+    return Objects.equals(startScn2, that.startScn2);
+  }
+
+  @Override
+  public int hashCode() {
+    int result = tableIds != null ? tableIds.hashCode() : 0;
+    result = 31 * result + (snapshotSplitsCache != null ? snapshotSplitsCache.hashCode() : 0);
+    result = 31 * result + (assignedSplits != null ? assignedSplits.hashCode() : 0);
+    result = 31 * result + (finishedSplit != null ? finishedSplit.hashCode() : 0);
+    result = 31 * result + (tableSchemaMap != null ? tableSchemaMap.hashCode() : 0);
+    result = 31 * result + (isGenerateSplit ? 1 : 0);
+    result = 31 * result + (assignerStatus != null ? assignerStatus.hashCode() : 0);
+    result = 31 * result + (startScn1 != null ? startScn1.hashCode() : 0);
+    result = 31 * result + (startScn2 != null ? startScn2.hashCode() : 0);
+    return result;
   }
 
   @Override

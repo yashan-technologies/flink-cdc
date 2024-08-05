@@ -77,9 +77,6 @@ public interface SplitAssigner {
   /** Gets the split assigner status, see {@code AssignerStatus}. */
   AssignerStatus getAssignerStatus();
 
-  /** Starts assign newly added tables. */
-  void startAssignNewlyAddedTables();
-
   /**
    * Callback to handle the stream split has been updated in the newly added tables process. This is
    * useful to check the newly added tables has been finished or not.

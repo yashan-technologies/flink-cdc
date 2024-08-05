@@ -44,6 +44,8 @@ public interface JdbcDialectFactory {
    */
   boolean acceptsURL(String url);
 
-  /** @return Creates a new instance of the {@link JdbcDialect}. */
+  /**
+   * @return Creates a new instance of the {@link JdbcDialect}.
+   */
   JdbcDialect create();
 }

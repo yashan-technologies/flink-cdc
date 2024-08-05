@@ -28,6 +28,7 @@ public class SnapshotReadTask implements ReadTask {
   private boolean interrupted = false;
   private final YashanDBSnapshotSplit snapshotSplit;
   private final YashandbDialect dialect = new YashandbDialect();
+  private ValueConverter[] converters;
 
   public SnapshotReadTask(YashanDBSourceConfig sourceConfig, YashanDBSnapshotSplit snapshotSplit) {
     this.sourceConfig = sourceConfig;
@@ -44,6 +45,8 @@ public class SnapshotReadTask implements ReadTask {
           DriverManager.getConnection(
               sourceConfig.getUrl(), sourceConfig.getUsername(), sourceConfig.getPassword());
       this.statement = connection.createStatement();
+      this.converters =
+          ValueConverterGenerator.createConverters(snapshotSplit.getTableSchema().getColumnList());
     } catch (SQLException e) {
       interrupted = true;
       throw new FlinkException(e);
@@ -63,7 +66,7 @@ public class SnapshotReadTask implements ReadTask {
       }
       Object[] row = new Object[columnCount];
       for (int i = 0; i < columnCount; i++) {
-        row[i] = resultSet.getObject(i + 1);
+        row[i] = converters[i].convert(resultSet.getObject(i + 1));
       }
       SourceRecord sourceRecord = createSourceRecord(row, snapshotSplit.getTableSchema());
       this.context.getQueue().put(new DataChangeEvent(sourceRecord));

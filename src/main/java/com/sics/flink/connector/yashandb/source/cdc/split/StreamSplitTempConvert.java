@@ -6,8 +6,10 @@ import com.sics.ystream.result.LogPosition;
 import com.sics.ystream.result.Position;
 import com.sics.ystream.result.SystemChangeNumber;
 import java.io.Serializable;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import javax.annotation.Nullable;
 
 public class StreamSplitTempConvert {
@@ -69,6 +71,30 @@ public class StreamSplitTempConvert {
       this.groupOffset = groupOffset;
       this.batchRowId = batchRowId;
     }
+
+    @Override
+    public boolean equals(Object o) {
+      if (this == o) return true;
+      if (o == null || getClass() != o.getClass()) return false;
+
+      PositionState that = (PositionState) o;
+
+      if (scn != that.scn) return false;
+      if (instanceId != that.instanceId) return false;
+      if (groupLsn != that.groupLsn) return false;
+      if (groupOffset != that.groupOffset) return false;
+      return batchRowId == that.batchRowId;
+    }
+
+    @Override
+    public int hashCode() {
+      int result = (int) (scn ^ (scn >>> 32));
+      result = 31 * result + (int) instanceId;
+      result = 31 * result + (int) (groupLsn ^ (groupLsn >>> 32));
+      result = 31 * result + groupOffset;
+      result = 31 * result + batchRowId;
+      return result;
+    }
   }
 
   public static class StreamSplitState implements Serializable {
@@ -103,6 +129,36 @@ public class StreamSplitTempConvert {
       this.serializedFormCache = serializedFormCache;
       this.isFirstStart = isFirstStart;
       this.finishedSnapshotSplit = finishedSnapshotSplit;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+      if (this == o) return true;
+      if (o == null || getClass() != o.getClass()) return false;
+
+      StreamSplitState that = (StreamSplitState) o;
+
+      if (isFirstStart != that.isFirstStart) return false;
+      if (!Objects.equals(splitId, that.splitId)) return false;
+      if (!Objects.equals(startScn1, that.startScn1)) return false;
+      if (!Objects.equals(position, that.position)) return false;
+      if (!Objects.equals(serverName, that.serverName)) return false;
+      if (!Objects.equals(tableSchemas, that.tableSchemas)) return false;
+      if (!Arrays.equals(serializedFormCache, that.serializedFormCache)) return false;
+      return Objects.equals(finishedSnapshotSplit, that.finishedSnapshotSplit);
+    }
+
+    @Override
+    public int hashCode() {
+      int result = splitId != null ? splitId.hashCode() : 0;
+      result = 31 * result + (startScn1 != null ? startScn1.hashCode() : 0);
+      result = 31 * result + (position != null ? position.hashCode() : 0);
+      result = 31 * result + (serverName != null ? serverName.hashCode() : 0);
+      result = 31 * result + (tableSchemas != null ? tableSchemas.hashCode() : 0);
+      result = 31 * result + Arrays.hashCode(serializedFormCache);
+      result = 31 * result + (isFirstStart ? 1 : 0);
+      result = 31 * result + (finishedSnapshotSplit != null ? finishedSnapshotSplit.hashCode() : 0);
+      return result;
     }
   }
 }

@@ -13,6 +13,7 @@ import com.sics.flink.connector.yashandb.source.cdc.record.Operation;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
 import com.sics.flink.connector.yashandb.source.cdc.record.YstreamRecord;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
+import com.sics.flink.connector.yashandb.utils.DataUtils;
 import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import com.sics.ystream.YstreamClientBoot;
 import com.sics.ystream.conf.StartMode;
@@ -65,33 +66,28 @@ public class YstreamReadTask implements ReadTask {
   private JdbcSourceFetchTaskContext context;
   private String serverName;
 
-  private static final String YSTREAM_CREATE_SERVER_FORMAT =
-      "EXEC DBMS_YSTREAM_ADM.CREATE('%s', '%s', %s)";
-  private static final String YSTREAM_ADD_TABLES_FORMAT =
-      "EXEC DBMS_YSTREAM_ADM.ADD_TABLES('%s', '%s', %s)";
-  private static final String YSTREAM_START_SERVER_FORMAT = "EXEC DBMS_YSTREAM_ADM.START('%s')";
-  private static final String YSTREAM_STOP_SERVER_FORMAT = "EXEC DBMS_YSTREAM_ADM.STOP('%s')";
   private static final String YSTREAM_SERVER_STATUS =
       "SELECT STATUS FROM \"V_$YSTREAM_SERVER\" WHERE SERVER_NAME = '%s' ";
   private boolean interrupted = false;
-  private static Set<Integer> outRowDataType = new HashSet<>();
+  private static final Set<Integer> outRowDataType = new HashSet<>();
 
   static {
     outRowDataType.add(YasTypes.BLOB);
     outRowDataType.add(YasTypes.CLOB);
   }
 
-  private Map<String, Transaction> transactionCache = new HashMap<>();
+  private final Map<String, Transaction> transactionCache = new HashMap<>();
   private Position currentPosition;
-  private Map<Integer, byte[]> newChunkCacheMap = new HashMap<>();
-  private Map<Integer, Integer> chunkIdAndDataIdxMap = new HashMap<>();
-  private Map<Integer, YstreamColumn> colIdAndYcolMap = new HashMap<>();
+  private final Map<Integer, byte[]> newChunkCacheMap = new HashMap<>();
+  private final Map<Integer, Integer> chunkIdAndDataIdxMap = new HashMap<>();
+  private final Map<Integer, YstreamColumn> colIdAndYcolMap = new HashMap<>();
   private SourceRecord sourceRecordCache;
   private String transactionIdCache;
   private TableMetadata tableMetadataCache;
   private Integer endColumnId;
 
   private Map<TableId, List<String>> tableIdAndPrimaryKeyMap = new HashMap<>();
+  private ValueConverter[] converters;
 
   public YstreamReadTask(YashanDBSourceConfig sourceConfig) {
     this.sourceConfig = sourceConfig;
@@ -107,7 +103,6 @@ public class YstreamReadTask implements ReadTask {
           DriverManager.getConnection(
               sourceConfig.getUrl(), sourceConfig.getUsername(), sourceConfig.getPassword());
       this.statement = connection.createStatement();
-
     } catch (SQLException e) {
       interrupted = true;
       throw new FlinkException(e);
@@ -118,15 +113,21 @@ public class YstreamReadTask implements ReadTask {
   public void execute(JdbcSourceFetchTaskContext context) throws SQLException {
     // ystream暂不支持主键元数据信息
     // 查询主键信息
-    tableIdAndPrimaryKeyMap = queryPrimaryKey(context.getSourceConfig().getTableList());
-    this.context = context;
-    YashanDBStreamSplit streamSplit = context.getStreamSplit();
-    // 如果是首次启动
-    if (streamSplit.isFirstStart()) {
-      firstStart(context);
-    } else {
-      // 断点续传恢复
-      recoverStart(context);
+    try {
+      tableIdAndPrimaryKeyMap = queryPrimaryKey(context.getSourceConfig().getTableList());
+
+      this.context = context;
+      YashanDBStreamSplit streamSplit = context.getStreamSplit();
+      currentPosition = context.getStreamSplit().getPosition();
+      // 如果是首次启动
+      if (streamSplit.isFirstStart()) {
+        firstStart(context);
+      } else {
+        // 断点续传恢复
+        recoverStart(context);
+      }
+    } catch (SQLException e) {
+      throw e;
     }
   }
 
@@ -354,6 +355,17 @@ public class YstreamReadTask implements ReadTask {
     }
   }
 
+  private Object convertData(YstreamColumn column) throws YstreamSqlException {
+    switch (column.getColumn().getDataType()) {
+      case YasTypes.DS_INTERVAL:
+        return DataUtils.intervalDayToLong((String) column.getData());
+      case YasTypes.YM_INTERVAL:
+        return DataUtils.intervalYearToLong((String) column.getData());
+      default:
+        return column.getData();
+    }
+  }
+
   private void handleYstreamDml(YstreamDml dml, YstreamRecord record) throws YstreamSqlException {
     String transactionId = String.valueOf(dml.getTransactionId());
     Transaction transaction = transactionCache.get(transactionId);
@@ -388,7 +400,7 @@ public class YstreamReadTask implements ReadTask {
             chunkIdAndDataIdxMap.put(column.getColId(), i);
             colIdAndYcolMap.put(column.getColId(), column);
           }
-          Object data = column.getData();
+          Object data = convertData(column);
           newValues[i] = data;
         }
         dmlChangeEvent = new DmlChangeEvent(Operation.DML_I, newValues, null);
@@ -422,12 +434,12 @@ public class YstreamReadTask implements ReadTask {
             chunkIdAndDataIdxMap.put(colId, colIdAndIdxMap.get(colId));
           }
           lobAndColIdMap.remove(column.getColumn().getColumnName());
-          newValues[colIdAndIdxMap.get(colId)] = column.getData();
-          colIdAndDataMap.put(column.getColId(), column.getData());
+          newValues[colIdAndIdxMap.get(colId)] = convertData(column);
+          colIdAndDataMap.put(column.getColId(), convertData(column));
         }
 
         for (YstreamColumn column : oldColumns) {
-          Object data = column.getData();
+          Object data = convertData(column);
           int colId = column.getColId();
           lobAndColIdMap.remove(column.getColumn().getColumnName());
           oldValues[colIdAndIdxMap.get(colId)] = data;
@@ -445,7 +457,7 @@ public class YstreamReadTask implements ReadTask {
         oldValues = new Object[size];
         for (int i = 0; i < oldColumns.size(); i++) {
           YstreamColumn column = oldColumns.get(i);
-          Object data = column.getData();
+          Object data = convertData(column);
           oldValues[i] = data;
         }
         dmlChangeEvent = new DmlChangeEvent(Operation.DML_D, null, oldValues);
@@ -563,7 +575,7 @@ public class YstreamReadTask implements ReadTask {
             TableSchema.of(tableId, record.getTableMetadata()),
             Operation.METADATA,
             // YstreamMetadata does not have a position
-            null,
+            currentPosition,
             metadataChangeEvent);
     this.context.getQueue().put(new DataChangeEvent(sourceRecord));
   }

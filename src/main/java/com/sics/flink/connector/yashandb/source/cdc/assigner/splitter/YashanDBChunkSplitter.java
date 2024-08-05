@@ -97,7 +97,7 @@ public class YashanDBChunkSplitter {
     boolean chunkEndMaxCompare;
     if (chunkEnd != null) {
       if (chunkEnd instanceof YasRowID) {
-        return Arrays.equals(((YasRowID) chunkEnd).getBytes(), ((YasRowID) max).getBytes());
+        chunkEndMaxCompare = chunkEnd.toString().compareTo(max.toString()) <= 0;
       } else {
         Comparable<Object> c1 = (Comparable<Object>) chunkEnd;
         Comparable<Object> c2 = (Comparable<Object>) max;
@@ -138,8 +138,10 @@ public class YashanDBChunkSplitter {
 
     if (isSplitColumn(tableColumn)) {
       long approximateRowCnt = YashanDBQueryUtils.queryRowNum(connection, tableId);
+      // factor = (max - min + 1) / rowCount
       double distributionFactor = calculateDistributionFactor(tableId, min, max, approximateRowCnt);
 
+      // 0.05 ~ 1000
       boolean dataIsEvenlyDistributed =
           doubleCompare(distributionFactor, distributionFactorLower) >= 0
               && doubleCompare(distributionFactor, distributionFactorUpper) <= 0;
@@ -194,27 +196,13 @@ public class YashanDBChunkSplitter {
       return -1;
     } else {
       if (a instanceof YasRowID) {
-        return bytesCompare(((YasRowID) a).getBytes(), ((YasRowID) b).getBytes());
+        return a.toString().compareTo(b.toString());
       } else {
         Comparable<Object> c1 = (Comparable<Object>) a;
         Comparable<Object> c2 = (Comparable<Object>) b;
         return c1.compareTo(c2);
       }
     }
-  }
-
-  private int bytesCompare(byte[] a, byte[] b) {
-
-    int minLength = Math.min(a.length, b.length);
-    int result = 0;
-
-    for (int i = 0; i < minLength; i++) {
-      if (a[i] != b[i]) {
-        result = a[i] - b[i];
-        break;
-      }
-    }
-    return result;
   }
 
   private boolean isSplitColumn(TableColumn tableColumn) {

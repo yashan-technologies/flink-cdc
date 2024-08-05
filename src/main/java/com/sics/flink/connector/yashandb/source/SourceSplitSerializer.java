@@ -52,7 +52,7 @@ public class SourceSplitSerializer
         streamSplit.setSerializedFormCache(bytes);
         return bytes;
       }
-    } catch (IOException e) {
+    } catch (Exception e) {
       throw e;
     }
   }

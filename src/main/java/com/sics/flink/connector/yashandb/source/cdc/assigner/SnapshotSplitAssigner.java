@@ -49,6 +49,7 @@ public class SnapshotSplitAssigner implements SplitAssigner {
     this.sourceConfig = sourceConfig;
     this.currentParallelism = currentParallelism;
     assignerStatus = AssignerStatus.INITIAL_ASSIGNING;
+    this.tableIds = new ArrayList<>();
   }
 
   public SnapshotSplitAssigner(
@@ -113,7 +114,7 @@ public class SnapshotSplitAssigner implements SplitAssigner {
     if (tableList != null && !tableList.isEmpty()) {
       tableIds = discoveryAndCheckTable(tableList);
     } else {
-      if (schemaList.isEmpty()) {
+      if (schemaList == null || schemaList.isEmpty()) {
         throw new FlinkRuntimeException("schema and table list is null");
       } else {
         tableIds = discoverySchema(schemaList);
@@ -255,11 +256,6 @@ public class SnapshotSplitAssigner implements SplitAssigner {
   @Override
   public AssignerStatus getAssignerStatus() {
     return assignerStatus;
-  }
-
-  @Override
-  public void startAssignNewlyAddedTables() {
-    assignerStatus = assignerStatus.startAssignNewlyTables();
   }
 
   @Override

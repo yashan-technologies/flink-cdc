@@ -12,8 +12,8 @@ public class ClearAllYstreamServer {
   private static final String url = "jdbc:yasdb://192.168.8.203:2688/test";
   private static final String username = "SYS";
   private static final String password = "Cod-2022";
-  private static final String YSTREAM_STOP_SERVER_FORMAT = "EXEC DBMS_YSTREAM_ADM.STOP('%s')";
-  private static final String YSTREAM_DROP_SERVER_FORMAT = "EXEC DBMS_YSTREAM_ADM.DROP('%s')";
+  public static final String YSTREAM_STOP_SERVER_FORMAT = "EXEC DBMS_YSTREAM_ADM.STOP('%s')";
+  public static final String YSTREAM_DROP_SERVER_FORMAT = "EXEC DBMS_YSTREAM_ADM.DROP('%s')";
 
   public static void main(String[] args) throws SQLException {
     List<String> all = new ArrayList<>();
@@ -25,8 +25,12 @@ public class ClearAllYstreamServer {
         all.add(resultSet.getString(1));
       }
       for (String server : all) {
-        String stopSql = String.format(YSTREAM_STOP_SERVER_FORMAT, server);
-        statement.execute(stopSql);
+        try {
+          String stopSql = String.format(YSTREAM_STOP_SERVER_FORMAT, server);
+          statement.execute(stopSql);
+        } catch (SQLException e) {
+
+        }
         String dropSql = String.format(YSTREAM_DROP_SERVER_FORMAT, server);
         statement.execute(dropSql);
       }

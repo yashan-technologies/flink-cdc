@@ -4,14 +4,6 @@ import com.sics.flink.connector.yashandb.converter.DeserializationConverterFacto
 import com.sics.flink.connector.yashandb.source.cdc.record.ChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.DmlChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
-import com.sics.ystream.exception.YstreamException;
-import com.sics.ystream.metadata.TableMetadata;
-import com.sics.ystream.result.DmlType;
-import com.sics.ystream.result.YstreamColumn;
-import com.sics.ystream.result.YstreamColumns;
-import com.sics.ystream.result.YstreamDml;
-import com.sics.ystream.result.YstreamLcrInterface;
-import java.util.List;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
@@ -40,11 +32,8 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
     this.converters = DeserializationConverterFactory.createConverters(physicalDataType);
   }
 
-  private volatile int num = 0;
-
   @Override
   public void deserialize(SourceRecord record, Collector<RowData> out) throws Exception {
-    System.out.println("接收到数据：" + (++num) + ", 数据：" + record.getOp());
     switch (record.getOp()) {
       case DDL:
         throw new UnsupportedOperationException("No support DDL");
@@ -70,44 +59,6 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
       default:
         LOG.info("other record, skip :{}", record.getOp());
     }
-  }
-
-  /**
-   * 此接口是提供给Ystream的
-   *
-   * @param lcr
-   * @param tableMetadata
-   * @return
-   * @throws YstreamException
-   */
-  public RowData deserialize(YstreamLcrInterface lcr, TableMetadata tableMetadata)
-      throws YstreamException {
-    return null;
-  }
-
-  private void deserialize(YstreamDml dml) throws Exception {
-    DmlType dmlType = dml.getDmlType();
-    //        if (dmlType.equals(DmlType.INSERT)) {
-    //            queue.put(extractAfterRow(dml));
-    //        }else if (dmlType == DmlType.UPDATE){
-    //            queue.put(extractBeforeRow(dml));
-    //            queue.put(extractAfterRow(dml));
-    //        }else if (dmlType == DmlType.DELETE){
-    //            queue.put(extractBeforeRow(dml));
-    //        }else {
-    //            throw new UnsupportedOperationException("no support dml type: "+ dmlType );
-    //        }
-  }
-
-  private GenericRowData extractChunkAfterRow(YstreamDml dml) throws Exception {
-    YstreamColumns newValues = dml.getNewValues();
-    GenericRowData rowData = new GenericRowData(newValues.getColumnCount());
-    List<YstreamColumn> columns = newValues.getColumns();
-    int chunkDataCount = dml.getChunkDataCount();
-    //    for (int i = 0; i < newValues.getColumnCount(); i++) {
-    //      rowData.setField(1, converters[i].convert(columns.get(i).getBytes()));
-    //    }
-    return rowData;
   }
 
   private GenericRowData extractAfterRow(SourceRecord dml) throws Exception {

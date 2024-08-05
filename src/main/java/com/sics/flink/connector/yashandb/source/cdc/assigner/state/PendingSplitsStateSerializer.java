@@ -7,18 +7,11 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import org.apache.flink.core.io.SimpleVersionedSerializer;
-import org.apache.flink.core.memory.DataOutputSerializer;
 
 /** 序列化暂停的split的状态。 */
 public class PendingSplitsStateSerializer implements SimpleVersionedSerializer<PendingSplitsState> {
 
   private static final int VERSION = 6;
-  private static final ThreadLocal<DataOutputSerializer> SERIALIZER_CACHE =
-      ThreadLocal.withInitial(() -> new DataOutputSerializer(64));
-
-  private static final int SNAPSHOT_PENDING_SPLITS_STATE_FLAG = 1;
-  private static final int STREAM_PENDING_SPLITS_STATE_FLAG = 2;
-  private static final int HYBRID_PENDING_SPLITS_STATE_FLAG = 3;
 
   private final SourceSplitSerializer splitSerializer;
 
@@ -38,11 +31,6 @@ public class PendingSplitsStateSerializer implements SimpleVersionedSerializer<P
       oos.writeObject(state);
     }
     return baos.toByteArray();
-  }
-
-  private void serializeStreamPendingSplitsState(
-      StreamPendingSplitsState state, DataOutputSerializer out) throws IOException {
-    out.writeBoolean(state.isStreamSplitAssigned());
   }
 
   @Override

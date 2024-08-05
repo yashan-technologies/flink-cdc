@@ -6,6 +6,8 @@ public class Configuration {
   public static final String yashandbUrl;
   public static final String yashandbUsername;
   public static final String yashandbPassword;
+  public static final String yashandbHostname;
+  public static final String yashandbPort;
 
   public static final String oracleHostName;
   public static final String oracleUserName;
@@ -32,6 +34,9 @@ public class Configuration {
     yashandbUsername = application.getString("yashandb.username");
     yashandbPassword = application.getString("yashandb.password");
     yashandbUrl = application.getString("yashandb.url");
+    yashandbHostname = application.getString("yashandb.hostname");
+    yashandbPort = application.getString("yashandb.port");
+
     oracleHostName = application.getString("oracle.hostname");
     oraclePort = application.getString("oracle.port");
     oracleUserName = application.getString("oracle.username");
@@ -41,7 +46,7 @@ public class Configuration {
     oracleUrl =
         String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbName);
     oraclePdbUrl =
-            String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbNamePdb);
+        String.format("jdbc:oracle:thin:@%s:%s/%s", oracleHostName, oraclePort, oracleDbNamePdb);
 
     threadSleep = Long.parseLong(application.getString("thread.sleep"));
     enableDebug = Boolean.parseBoolean(application.getString("enable.debug"));

@@ -52,11 +52,12 @@ public class StreamSplitAssigner implements SplitAssigner {
   @Override
   public Optional<SourceSplitBase> getNext() {
     if (isStreamSplitAssigned) {
-      System.out.println("无 stream split");
       return Optional.empty();
     } else {
       isStreamSplitAssigned = true;
-      System.out.println("发派stream split");
+      if (streamSplit != null) {
+        return Optional.of(streamSplit);
+      }
       streamSplit = createStreamSplit();
       return Optional.of(streamSplit);
     }
@@ -92,9 +93,6 @@ public class StreamSplitAssigner implements SplitAssigner {
   }
 
   @Override
-  public void startAssignNewlyAddedTables() {}
-
-  @Override
   public void onStreamSplitUpdated() {}
 
   @Override
@@ -104,7 +102,7 @@ public class StreamSplitAssigner implements SplitAssigner {
 
   @Override
   public void addSplits(Collection<SourceSplitBase> splits) {
-    // 故障后需要存储splits. 是否重最新的起始点开始？
+    isStreamSplitAssigned = false;
     streamSplit = splits.stream().findFirst().get().asStreamSplit();
   }
 
@@ -127,8 +125,6 @@ public class StreamSplitAssigner implements SplitAssigner {
         }
         break;
       case EARLIEST_OFFSET:
-        startScn = 0L;
-        break;
       case TIMESTAMP:
       case SPECIFIC_OFFSETS:
       default:

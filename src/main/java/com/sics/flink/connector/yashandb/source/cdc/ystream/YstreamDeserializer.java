@@ -13,7 +13,6 @@ public class YstreamDeserializer implements Deserializer<YstreamRecord> {
 
   public YstreamRecord deserialize(YstreamLcrInterface lcr, TableMetadata tableMetadata)
       throws YstreamException {
-    //        System.out.println(lcr);
     return new YstreamRecord(lcr, tableMetadata);
   }
 }

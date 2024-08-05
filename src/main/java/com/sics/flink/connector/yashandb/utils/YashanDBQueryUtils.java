@@ -53,7 +53,12 @@ public class YashanDBQueryUtils {
     try (Statement statement = connection.createStatement()) {
       ResultSet resultSet = statement.executeQuery(dialect.getOldTransactionStartScn());
       if (resultSet.next()) {
-        return resultSet.getLong(1);
+        long aLong = resultSet.getLong(1);
+        if (resultSet.wasNull()) {
+          return null;
+        } else {
+          return aLong;
+        }
       } else {
         return null;
       }

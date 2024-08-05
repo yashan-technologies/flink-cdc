@@ -1,7 +1,10 @@
 package com.sics.flink.connector.yashandb.source.cdc.reader;
 
+import com.sics.flink.connector.yashandb.source.cdc.reader.external.IncrementalSourceStreamFetcher;
 import com.sics.ystream.result.Position;
 import org.apache.flink.api.connector.source.SourceReaderContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A wrapper class that wraps {@link SourceReaderContext} for sharing message between {@link
@@ -9,6 +12,7 @@ import org.apache.flink.api.connector.source.SourceReaderContext;
  * IncrementalSourceSplitReader}.
  */
 public class IncrementalSourceReaderContext {
+  private static final Logger LOG = LoggerFactory.getLogger(IncrementalSourceStreamFetcher.class);
   private final SourceReaderContext sourceReaderContext;
   private volatile boolean isStreamSplitReaderSuspended;
 
@@ -36,6 +40,9 @@ public class IncrementalSourceReaderContext {
   }
 
   public void setPosition(Position position) {
+    if (position == null) {
+      LOG.error("Unexpected logPosition ");
+    }
     this.position = position;
   }
 

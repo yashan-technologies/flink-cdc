@@ -313,7 +313,9 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
     currentXid = null;
   }
 
-  /** @param checkpointId to associate with the new transaction. */
+  /**
+   * @param checkpointId to associate with the new transaction.
+   */
   private void beginTx(long checkpointId) throws Exception {
     Preconditions.checkState(currentXid == null, "currentXid not null");
     currentXid = xidGenerator.generateXid(getRuntimeContext(), checkpointId);

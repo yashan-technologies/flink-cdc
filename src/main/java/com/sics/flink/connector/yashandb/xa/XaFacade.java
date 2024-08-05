@@ -47,7 +47,9 @@ import org.apache.flink.util.FlinkRuntimeException;
 @Internal
 public interface XaFacade extends JdbcConnectionProvider, Serializable, AutoCloseable {
 
-  /** @return a non-serializable instance. */
+  /**
+   * @return a non-serializable instance.
+   */
   static XaFacade fromXaDataSourceSupplier(
       Supplier<XADataSource> dataSourceSupplier,
       Integer timeoutSec,

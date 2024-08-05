@@ -29,6 +29,13 @@ public enum AssignerStatus {
       LOG.info("Assigner status changes from INITIAL_ASSIGNING_FINISHED to NEW_ADDED_ASSIGNING");
       return this.getNextStatus();
     }
+
+    @Override
+    public AssignerStatus onFinish() {
+      LOG.info(
+          "Assigner status changes from INITIAL_ASSIGNING_FINISHED to INITIAL_ASSIGNING_FINISHED");
+      return this;
+    }
   },
   NEWLY_ADDED_ASSIGNING(2) {
     @Override

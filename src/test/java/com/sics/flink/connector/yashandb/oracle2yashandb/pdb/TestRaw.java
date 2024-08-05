@@ -1,14 +1,11 @@
 package com.sics.flink.connector.yashandb.oracle2yashandb.pdb;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
-import com.sics.flink.connector.yashandb.oracle2yashandb.Oracle2YashanDBBaseTest;
 import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import java.io.IOException;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-
-import com.sics.flink.connector.yashandb.oracle2yashandb.PdbBaseTest;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;

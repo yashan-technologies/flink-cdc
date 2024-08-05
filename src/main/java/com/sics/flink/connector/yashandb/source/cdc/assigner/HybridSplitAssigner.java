@@ -134,8 +134,6 @@ public class HybridSplitAssigner implements SplitAssigner {
       if (split.isSnapshotSplit()) {
         snapshotSplits.add(split);
       } else {
-        // we don't store the split, but will re-create stream split later
-        // TODO
         streamSplit = split.asStreamSplit();
       }
     }
@@ -158,11 +156,6 @@ public class HybridSplitAssigner implements SplitAssigner {
   @Override
   public AssignerStatus getAssignerStatus() {
     return snapshotSplitAssigner.getAssignerStatus();
-  }
-
-  @Override
-  public void startAssignNewlyAddedTables() {
-    snapshotSplitAssigner.startAssignNewlyAddedTables();
   }
 
   @Override

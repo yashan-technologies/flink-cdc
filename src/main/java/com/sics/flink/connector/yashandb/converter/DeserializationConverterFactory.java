@@ -3,7 +3,17 @@ package com.sics.flink.connector.yashandb.converter;
 import com.sics.flink.connector.yashandb.utils.DataUtils;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.sql.Blob;
+import java.sql.Date;
+import java.sql.SQLException;
+import java.sql.Time;
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.concurrent.TimeUnit;
 import org.apache.flink.table.data.DecimalData;
 import org.apache.flink.table.data.StringData;
 import org.apache.flink.table.data.TimestampData;
@@ -12,6 +22,11 @@ import org.apache.flink.table.types.logical.LogicalType;
 import org.apache.flink.table.types.logical.RowType;
 
 public class DeserializationConverterFactory {
+  protected static final String TIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
+  protected static DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern(TIME_FORMAT);
+  protected static DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern(TIME_FORMAT);
+  static final long MILLISECONDS_PER_SECOND = TimeUnit.SECONDS.toMillis(1);
+  static final long NANOSECONDS_PER_MILLISECOND = TimeUnit.MILLISECONDS.toNanos(1);
 
   @FunctionalInterface
   public interface DeserializationRuntimeConverter extends Serializable {
@@ -65,11 +80,118 @@ public class DeserializationConverterFactory {
       case CHAR:
         return createStringConverter();
       case DATE:
-        return createStringConverter();
+        return convertToDate();
+      case VARBINARY:
+      case BINARY:
+        return convertBinary();
+      case TIME_WITHOUT_TIME_ZONE:
+        return convertToTime();
+      case TIMESTAMP_WITHOUT_TIME_ZONE:
+        return convertToTimestamp();
       default:
         // fallback to default converter
         throw new UnsupportedOperationException("No support data type: " + type);
     }
+  }
+
+  private static DeserializationRuntimeConverter convertToDate() {
+    return new DeserializationRuntimeConverter() {
+
+      private static final long serialVersionUID = 1L;
+
+      @Override
+      public Object convert(Object obj) {
+        if (obj instanceof Long) {
+          return ((int) obj);
+        } else if (obj instanceof Date) {
+          return (int) ((Date) obj).getTime();
+        } else if (obj instanceof Time) {
+          return (int) ((Time) obj).getTime();
+        } else if (obj instanceof Timestamp) {
+          return (int) ((Timestamp) obj).getTime();
+        } else if (obj instanceof Integer) {
+          return obj;
+        } else {
+          return obj;
+        }
+      }
+    };
+  }
+
+  private static DeserializationRuntimeConverter convertToTimestamp() {
+    return new DeserializationRuntimeConverter() {
+
+      private static final long serialVersionUID = 1L;
+
+      @Override
+      public Object convert(Object obj) {
+        if (obj instanceof Long) {
+          return TimestampData.fromEpochMillis(LocalDate.ofEpochDay((Long) obj).toEpochDay());
+        } else if (obj instanceof Time) {
+          throw new IllegalArgumentException(
+              "Unable to convert to long from a java.sql.Time value '" + obj + "'");
+        } else if (obj instanceof Date) {
+          // Eliminate the impact of time zones
+          return TimestampData.fromTimestamp(new Timestamp(((Date) obj).getTime()));
+        } else if (obj instanceof Timestamp) {
+          return TimestampData.fromTimestamp((Timestamp) obj);
+        } else if (obj instanceof LocalDateTime) {
+          return TimestampData.fromLocalDateTime((LocalDateTime) obj);
+        } else if (obj instanceof Instant) {
+          return TimestampData.fromInstant((Instant) obj);
+        } else if (obj instanceof Integer) {
+          return TimestampData.fromEpochMillis((Integer) obj);
+        } else {
+          return obj;
+        }
+      }
+    };
+  }
+
+  private static DeserializationRuntimeConverter convertToTime() {
+    return new DeserializationRuntimeConverter() {
+
+      private static final long serialVersionUID = 1L;
+
+      @Override
+      public Object convert(Object obj) {
+        if (obj instanceof Long) {
+          return (int) ((long) obj / 1_000_000L);
+        } else if (obj instanceof Time) {
+          // snapshot and initial
+          java.sql.Time time = (java.sql.Time) obj;
+          long millis = (int) (time.getTime() % MILLISECONDS_PER_SECOND);
+          int nanosOfSecond = (int) (millis * NANOSECONDS_PER_MILLISECOND);
+          return LocalTime.of(time.getHours(), time.getMinutes(), time.getSeconds(), nanosOfSecond)
+                  .toSecondOfDay()
+              * 1000;
+        } else {
+          return obj;
+        }
+      }
+    };
+  }
+
+  private static String formatTime(LocalTime localTime) {
+    return localTime.format(timeFormatter);
+  }
+
+  private static DeserializationRuntimeConverter convertBinary() {
+    return new DeserializationRuntimeConverter() {
+
+      private static final long serialVersionUID = 1L;
+
+      @Override
+      public Object convert(Object obj) throws SQLException {
+        if (obj instanceof byte[]) {
+          return obj;
+        } else if (obj instanceof Blob) {
+          return ((Blob) obj).getBytes(1L, (int) ((Blob) obj).length());
+        } else {
+          return obj.toString().getBytes();
+        }
+      }
+    };
   }
 
   private static DeserializationRuntimeConverter convertIntervalYearToLong() {

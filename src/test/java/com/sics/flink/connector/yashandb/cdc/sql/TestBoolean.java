@@ -50,7 +50,12 @@ public class TestBoolean extends CdcTestBase {
   public void setUp() throws SQLException {
     try {
       init();
-      this.statement.execute(CREATE_SOURCE_SQL);
+      try {
+        this.statement.execute(CREATE_SOURCE_SQL);
+      } catch (SQLException e) {
+        this.statement.execute("drop table " + SOURCE_TAB.getTable());
+        this.statement.execute(CREATE_SOURCE_SQL);
+      }
       PreparedStatement preparedStatement = connection.prepareStatement(INSERT_DATA_SQL);
       for (int i = 0; i < 4; i++) {
         preparedStatement.setString(1, String.valueOf(i));
@@ -66,7 +71,12 @@ public class TestBoolean extends CdcTestBase {
       preparedStatement.executeBatch();
       statement.execute(ALTER_TABLE_SQL);
 
-      statement.execute(CREATE_TARGET_SQL);
+      try {
+        statement.execute(CREATE_TARGET_SQL);
+      } catch (SQLException e) {
+        this.statement.execute("drop table " + TARGET_TAB.getTable());
+        statement.execute(CREATE_TARGET_SQL);
+      }
     } catch (SQLException e) {
       e.printStackTrace();
     }

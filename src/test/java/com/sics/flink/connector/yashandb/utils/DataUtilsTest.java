@@ -22,8 +22,8 @@ public class DataUtilsTest {
     Long aLong = DataUtils.intervalDayToLong("3 4:5:6.7");
     Assertions.assertEquals(273906700000L, aLong);
     Long aLong1 = DataUtils.intervalDayToLong("+50 10:30:59.999999");
-    System.out.println(aLong1);
-    System.out.println(DataUtils.longToIntervalDay(aLong1));
+    Assertions.assertEquals(4357859999999L, aLong1);
+    Assertions.assertEquals("50 10:30:59.999999", DataUtils.longToIntervalDay(aLong1));
   }
 
   @Test
@@ -31,7 +31,7 @@ public class DataUtilsTest {
     Long aLong = DataUtils.intervalYearToLong("1-2");
     Assertions.assertEquals(36817200000000L, aLong);
     Long aLong1 = DataUtils.intervalYearToLong("+1000-10");
-    System.out.println(aLong1);
-    System.out.println(DataUtils.longToIntervalYear(aLong1));
+    Assertions.assertEquals(31583898000000000L, aLong1);
+    Assertions.assertEquals("1000-10", DataUtils.longToIntervalYear(aLong1));
   }
 }

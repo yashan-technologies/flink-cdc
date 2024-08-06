@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 
 public class TestLob extends Oracle11gBase {
   private final String selectCount = "select * from TEST5";
@@ -40,6 +41,7 @@ public class TestLob extends Oracle11gBase {
     createThread();
   }
 
+  @Disabled("oracle-cdc的lob有bug")
   @Test
   public void test() throws Exception {
     thread.start();

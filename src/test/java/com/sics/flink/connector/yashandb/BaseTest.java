@@ -34,6 +34,7 @@ public abstract class BaseTest {
   protected String targetFlinkSql;
   protected String insertSql;
   protected Thread thread;
+  protected Throwable throwable;
 
   protected void createThread() {
     thread =

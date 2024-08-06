@@ -12,7 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** 测试yashandb-cdc数值类型：TINYINT，SMALLINT，INT，BIGINT，FLOAT，DOUBLE，NUMBER，BIT */
+/** 测试yashandb-cdc数值类型：DATE, TIME, TIMESTAMP */
 public class TestDate extends CdcTestBase {
   private static final TableId SOURCE_TAB = new TableId(Configuration.yashandbUsername, "DATE_TAB");
   private static final TableId TARGET_TAB =

@@ -147,6 +147,7 @@ public abstract class CdcTestBase {
       }
       System.out.println(i);
       Thread.sleep(3000L);
+      data.clear();
       try (ResultSet resultSet = statement.executeQuery(selectTargetSql)) {
         while (resultSet.next()) {
           StringBuilder builder = new StringBuilder();

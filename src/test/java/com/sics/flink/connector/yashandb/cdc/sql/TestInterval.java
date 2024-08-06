@@ -10,8 +10,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** 测试yashandb-cdc数值类型：TINYINT，SMALLINT，INT，BIGINT，FLOAT，DOUBLE，NUMBER，BIT */
-public class TestInterval extends CdcTestBase {
+/** 测试yashandb-cdc数值类型：INTERVAL YEAR TO MONTH,INTERVAL DAY TO SECOND */
+class TestInterval extends CdcTestBase {
   private static final TableId SOURCE_TAB =
       new TableId(Configuration.yashandbUsername, "INTERVAL_TAB");
   private static final TableId TARGET_TAB =
@@ -37,16 +37,16 @@ public class TestInterval extends CdcTestBase {
       "SELECT * from " + TARGET_TAB.getSchema() + "." + TARGET_TAB.getTable();
 
   static {
-    targetData.add("'0','null','null','null',");
-    targetData.add("'1','2022-01-01','12:00:09.000000','2023-12-02 12:23:56.0',");
-    targetData.add("'2','2022-01-01','12:00:09.000000','2023-12-02 12:23:56.0',");
-    targetData.add("'3','2022-01-01','12:00:09.000000','2023-12-02 12:23:56.0',");
-    targetData.add("'4','null','null','null',");
-    targetData.add("'5','2022-01-01','12:00:09.000000','2023-12-02 12:23:56.0',");
-    targetData.add("'6','2022-01-01','12:00:09.000000','2023-12-02 12:23:56.0',");
-    targetData.add("'7','2022-01-01','12:00:09.000000','2023-12-02 12:23:56.0',");
-    targetData.add("'8','2022-01-01','12:00:09.000000','2023-12-02 12:23:56.0',");
-    targetData.add("'9','2022-01-01','12:00:09.000000','2023-12-02 12:23:56.0',");
+    targetData.add("'0','null','null',");
+    targetData.add("'1','+1000-10','+50 10:30:59.999999',");
+    targetData.add("'2','+1000-10','+50 10:30:59.999999',");
+    targetData.add("'3','+1000-10','+50 10:30:59.999999',");
+    targetData.add("'4','null','null',");
+    targetData.add("'5','+1000-10','+50 10:30:59.999999',");
+    targetData.add("'6','+1000-10','+50 10:30:59.999999',");
+    targetData.add("'7','+1000-10','+50 10:30:59.999999',");
+    targetData.add("'8','+1000-10','+50 10:30:59.999999',");
+    targetData.add("'9','+1000-10','+50 10:30:59.999999',");
   }
 
   @BeforeEach

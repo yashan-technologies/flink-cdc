@@ -102,16 +102,6 @@ public class YashanDBSourceConfigFactory implements Serializable {
   }
 
   /**
-   * The session time zone in database server, e.g. "America/Los_Angeles". It controls how the
-   * TIMESTAMP type converted to STRING. See more
-   * https://debezium.io/documentation/reference/1.9/connectors/mysql.html#mysql-temporal-types
-   */
-  public YashanDBSourceConfigFactory serverTimeZone(String timeZone) {
-    this.serverTimeZone = timeZone;
-    return this;
-  }
-
-  /**
    * The split size (number of rows) of table snapshot, captured tables are split into multiple
    * splits when read the snapshot of table.
    */

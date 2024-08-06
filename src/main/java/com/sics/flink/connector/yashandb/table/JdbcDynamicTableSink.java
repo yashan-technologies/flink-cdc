@@ -58,11 +58,12 @@ public class JdbcDynamicTableSink implements DynamicTableSink {
 
   @Override
   public ChangelogMode getChangelogMode(ChangelogMode requestedMode) {
-    //        validatePrimaryKey(requestedMode);
+    //            validatePrimaryKey(requestedMode);
     return ChangelogMode.newBuilder()
         .addContainedKind(RowKind.INSERT)
         .addContainedKind(RowKind.DELETE)
         .addContainedKind(RowKind.UPDATE_AFTER)
+        .addContainedKind(RowKind.UPDATE_BEFORE)
         .build();
   }
 

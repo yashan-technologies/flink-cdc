@@ -4,6 +4,7 @@ import com.sics.flink.connector.yashandb.utils.DataUtils;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.sql.Blob;
+import java.sql.Clob;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.sql.Time;
@@ -183,6 +184,9 @@ public class DeserializationConverterFactory {
 
       @Override
       public Object convert(Object obj) throws SQLException {
+        if (obj == null) {
+          return null;
+        }
         if (obj instanceof byte[]) {
           return obj;
         } else if (obj instanceof Blob) {
@@ -261,9 +265,12 @@ public class DeserializationConverterFactory {
       private static final long serialVersionUID = 1L;
 
       @Override
-      public Object convert(Object obj) {
+      public Object convert(Object obj) throws SQLException {
         if (obj == null) {
           return null;
+        }
+        if (obj instanceof Clob) {
+          return StringData.fromString(((Clob) obj).getSubString(1L, (int) ((Clob) obj).length()));
         }
         return StringData.fromString(obj.toString());
       }

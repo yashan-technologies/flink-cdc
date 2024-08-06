@@ -74,6 +74,7 @@ public class YstreamReadTask implements ReadTask {
   static {
     outRowDataType.add(YasTypes.BLOB);
     outRowDataType.add(YasTypes.CLOB);
+    outRowDataType.add(YasTypes.NCLOB);
   }
 
   private final Map<String, Transaction> transactionCache = new HashMap<>();
@@ -535,7 +536,8 @@ public class YstreamReadTask implements ReadTask {
         for (Map.Entry<String, Integer> entry : lobAndColIdMap.entrySet()) {
           Object object = resultSet.getObject(entry.getKey());
           if (object instanceof Clob) {
-            objects[colIdAndIdxMap.get(entry.getValue())] = object.toString();
+            objects[colIdAndIdxMap.get(entry.getValue())] =
+                ((Clob) object).getSubString(1L, (int) ((Clob) object).length());
           } else if (object instanceof Blob) {
             objects[colIdAndIdxMap.get(entry.getValue())] =
                 ((Blob) object).getBytes(1L, (int) ((Blob) object).length());

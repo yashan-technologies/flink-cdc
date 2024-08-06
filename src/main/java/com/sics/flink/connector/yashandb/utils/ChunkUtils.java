@@ -13,9 +13,7 @@ public class ChunkUtils {
       TableSchema tableSchema, @Nullable String chunkKeyColumn) {
     if (chunkKeyColumn != null) {
       Optional<String> optional =
-          tableSchema.getPrimaryColumns().stream()
-              .filter(col -> chunkKeyColumn.equals(col))
-              .findFirst();
+          tableSchema.getPrimaryColumns().stream().filter(chunkKeyColumn::equals).findFirst();
       if (optional.isPresent()) {
         String col = optional.get();
         return tableSchema.getColumnList().stream()

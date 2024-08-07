@@ -1,9 +1,8 @@
 package com.sics.flink.connector.yashandb;
 
+import com.sics.flink.connector.yashandb.config.Configuration;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.table.api.EnvironmentSettings;
-import org.apache.flink.table.api.Table;
-import org.apache.flink.table.api.TableResult;
 import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
 
 public class TestOracleSqlCdc {
@@ -14,8 +13,8 @@ public class TestOracleSqlCdc {
     StreamTableEnvironment tableEnvironment = StreamTableEnvironment.create(env, settings);
     tableEnvironment.executeSql(
         "      create table O_TEST5(\n"
-            + "\tID DECIMAL ,\n"
-            + "\tID02 STRING, PRIMARY KEY(ID) NOT ENFORCED\n"
+            + "\tID01 DECIMAL ,\n"
+            + "\tID02 STRING, PRIMARY KEY(ID01) NOT ENFORCED\n"
             + ")with(\n"
             + "\t'connector' = 'oracle-cdc',\n"
             + "\t'hostname'='192.168.8.203',\n"
@@ -27,11 +26,32 @@ public class TestOracleSqlCdc {
             + "\t'scan.startup.mode'='initial',\n"
             + "\t'debezium.log.mining.continuous.mine'='true',\n"
             + "\t'debezium.log.mining.strategy'='online_catalog',\n"
-            + "\t'table-name'='TEST5'\n"
+            + "\t'table-name'='TEST6'\n"
             + "  );\n"
             + "  ");
-    TableResult tableResult = tableEnvironment.executeSql("select * from O_TEST5");
-    Table table = tableEnvironment.sqlQuery("select * from O_TEST5");
+
+    tableEnvironment.executeSql(
+        "      create table Y_TEST5(\n"
+            + "\tID01 DECIMAL ,\n"
+            + "\tID02 STRING, PRIMARY KEY(ID01) NOT ENFORCED\n"
+            + ")with(\n"
+            + "\t'connector' = 'yashandb',\n"
+            + "\t'url'='"
+            + Configuration.yashandbUrl
+            + "',\n"
+            + "\t'username'='"
+            + Configuration.yashandbUsername
+            + "',\n"
+            + "\t'password'='"
+            + Configuration.yashandbPassword
+            + "',\n"
+            + "\t'schema-name'='"
+            + Configuration.yashandbUsername
+            + "',\n"
+            + "\t'table-name'='TEST6'\n"
+            + "  );\n"
+            + "  ");
+    tableEnvironment.executeSql("insert into Y_TEST5 select * from O_TEST5");
 
     try {
       env.execute();

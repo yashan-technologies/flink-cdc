@@ -128,7 +128,7 @@ class TestVarchar extends CdcTestBase {
   }
 
   @Test
-  void testNumber() throws Throwable {
+  void test() throws Throwable {
     Thread yashanDBCdcThread = createYashanDBCdcThread();
     yashanDBCdcThread.start();
     Thread.sleep(10000L);

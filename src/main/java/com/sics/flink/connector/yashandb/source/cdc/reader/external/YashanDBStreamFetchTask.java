@@ -4,6 +4,7 @@ import com.sics.flink.connector.yashandb.source.cdc.reader.JdbcSourceFetchTaskCo
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.source.cdc.ystream.YstreamReadTask;
+import com.sics.ystream.result.Position;
 import java.sql.SQLException;
 
 public class YashanDBStreamFetchTask implements FetchTask<SourceSplitBase> {
@@ -24,6 +25,10 @@ public class YashanDBStreamFetchTask implements FetchTask<SourceSplitBase> {
     readTask = new YstreamReadTask(sourceFetchContext.getSourceConfig());
     readTask.init();
     readTask.execute(sourceFetchContext);
+  }
+
+  public void setYstreamClientBootAppliedPosition(Position position) {
+    this.readTask.setYstreamClientBootAppliedPosition(position);
   }
 
   @Override

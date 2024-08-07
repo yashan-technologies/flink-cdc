@@ -1,5 +1,6 @@
 package com.sics.flink.connector.yashandb.source.cdc.record;
 
+@Deprecated
 public class DataChangeEvent {
 
   private final SourceRecord record;

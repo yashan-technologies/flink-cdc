@@ -1,6 +1,5 @@
 package com.sics.flink.connector.yashandb.converter;
 
-import com.sics.flink.connector.yashandb.utils.DataUtils;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.sql.Blob;
@@ -24,7 +23,6 @@ import org.apache.flink.table.types.logical.RowType;
 
 public class DeserializationConverterFactory {
   protected static final String TIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
-  protected static DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern(TIME_FORMAT);
   protected static DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern(TIME_FORMAT);
   static final long MILLISECONDS_PER_SECOND = TimeUnit.SECONDS.toMillis(1);
   static final long NANOSECONDS_PER_MILLISECOND = TimeUnit.MILLISECONDS.toNanos(1);
@@ -63,10 +61,6 @@ public class DeserializationConverterFactory {
         return createShortConverter();
       case INTEGER:
         return createIntegerConverter();
-      case INTERVAL_YEAR_MONTH:
-        return convertIntervalYearToLong();
-      case INTERVAL_DAY_TIME:
-        return convertIntervalDayToLong();
       case BIGINT:
         return createLongConverter();
       case FLOAT:
@@ -75,8 +69,6 @@ public class DeserializationConverterFactory {
         return createDecimalConverter((DecimalType) type);
       case DOUBLE:
         return createDoubleConverter();
-      case TIMESTAMP_WITH_LOCAL_TIME_ZONE:
-        return convertToLocalTimeZoneTimestamp();
       case VARCHAR:
       case CHAR:
         return createStringConverter();
@@ -128,9 +120,6 @@ public class DeserializationConverterFactory {
       public Object convert(Object obj) {
         if (obj instanceof Long) {
           return TimestampData.fromEpochMillis(LocalDate.ofEpochDay((Long) obj).toEpochDay());
-        } else if (obj instanceof Time) {
-          throw new IllegalArgumentException(
-              "Unable to convert to long from a java.sql.Time value '" + obj + "'");
         } else if (obj instanceof Date) {
           // Eliminate the impact of time zones
           return TimestampData.fromTimestamp(new Timestamp(((Date) obj).getTime()));
@@ -173,10 +162,6 @@ public class DeserializationConverterFactory {
     };
   }
 
-  private static String formatTime(LocalTime localTime) {
-    return localTime.format(timeFormatter);
-  }
-
   private static DeserializationRuntimeConverter convertBinary() {
     return new DeserializationRuntimeConverter() {
 
@@ -193,42 +178,6 @@ public class DeserializationConverterFactory {
           return ((Blob) obj).getBytes(1L, (int) ((Blob) obj).length());
         } else {
           return obj.toString().getBytes();
-        }
-      }
-    };
-  }
-
-  private static DeserializationRuntimeConverter convertIntervalYearToLong() {
-    return new DeserializationRuntimeConverter() {
-
-      private static final long serialVersionUID = 1L;
-
-      @Override
-      public Object convert(Object obj) {
-        if (obj instanceof Integer) {
-          return ((Integer) obj).longValue();
-        } else if (obj instanceof Long) {
-          return obj;
-        } else {
-          return DataUtils.intervalYearToLong(obj.toString());
-        }
-      }
-    };
-  }
-
-  private static DeserializationRuntimeConverter convertIntervalDayToLong() {
-    return new DeserializationRuntimeConverter() {
-
-      private static final long serialVersionUID = 1L;
-
-      @Override
-      public Object convert(Object obj) {
-        if (obj instanceof Integer) {
-          return ((Integer) obj).longValue();
-        } else if (obj instanceof Long) {
-          return obj;
-        } else {
-          return DataUtils.intervalDayToLong(obj.toString());
         }
       }
     };
@@ -436,31 +385,6 @@ public class DeserializationConverterFactory {
         } else {
           return Double.parseDouble(obj.toString());
         }
-      }
-    };
-  }
-
-  private static DeserializationRuntimeConverter convertToLocalTimeZoneTimestamp() {
-    return new DeserializationRuntimeConverter() {
-
-      private static final long serialVersionUID = 1L;
-
-      @Override
-      public Object convert(Object obj) {
-        if (obj == null) {
-          return null;
-        }
-        if (obj instanceof String) {
-          String str = (String) obj;
-          // TIMESTAMP_LTZ type is encoded in string type
-          Instant instant = Instant.parse(str);
-          return TimestampData.fromInstant(instant);
-        }
-        throw new IllegalArgumentException(
-            "Unable to convert to TimestampData from unexpected value '"
-                + obj
-                + "' of type "
-                + obj.getClass().getName());
       }
     };
   }

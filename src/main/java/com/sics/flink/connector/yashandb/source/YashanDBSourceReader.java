@@ -218,7 +218,6 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
               split.splitId());
         }
       } else {
-        System.out.println("流式完成：？？？？？？");
         YashanDBStreamSplit streamSplit = split.asStreamSplit();
         // When restore from a checkpoint, the finished split infos may contain some splits
         // for the deleted tables.

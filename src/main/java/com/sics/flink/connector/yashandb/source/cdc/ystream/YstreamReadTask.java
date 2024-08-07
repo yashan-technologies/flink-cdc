@@ -54,7 +54,7 @@ import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Ystream 提取类 */
+/** Ystream read task. */
 public class YstreamReadTask implements ReadTask {
 
   private static final Logger LOGGER = LoggerFactory.getLogger(YstreamReadTask.class);
@@ -65,9 +65,6 @@ public class YstreamReadTask implements ReadTask {
   private List<String> tableList;
   private JdbcSourceFetchTaskContext context;
   private String serverName;
-
-  private static final String YSTREAM_SERVER_STATUS =
-      "SELECT STATUS FROM \"V_$YSTREAM_SERVER\" WHERE SERVER_NAME = '%s' ";
   private boolean interrupted = false;
   private static final Set<Integer> outRowDataType = new HashSet<>();
 
@@ -89,6 +86,7 @@ public class YstreamReadTask implements ReadTask {
 
   private Map<TableId, List<String>> tableIdAndPrimaryKeyMap = new HashMap<>();
   private ValueConverter[] converters;
+  private YstreamClientBoot<YstreamRecord> ystreamClientBoot;
 
   public YstreamReadTask(YashanDBSourceConfig sourceConfig) {
     this.sourceConfig = sourceConfig;
@@ -110,6 +108,10 @@ public class YstreamReadTask implements ReadTask {
     }
   }
 
+  public void setYstreamClientBootAppliedPosition(Position position) {
+    this.ystreamClientBoot.setAppliedPosition(position);
+  }
+
   @Override
   public void execute(JdbcSourceFetchTaskContext context) throws SQLException {
     // ystream暂不支持主键元数据信息
@@ -122,11 +124,39 @@ public class YstreamReadTask implements ReadTask {
       currentPosition = context.getStreamSplit().getPosition();
       // 如果是首次启动
       if (streamSplit.isFirstStart()) {
-        firstStart(context);
+        this.serverName = sourceConfig.getYstreamServerName();
+        LOGGER.info("ystream serverName: {}", sourceConfig.getYstreamServerName());
+        LOGGER.info("stream split:{}", context.getStreamSplit());
+        // 创建YStream Server
+        LOGGER.info("init Ystream serverName");
+        YashandbDialect dialect = new YashandbDialect();
+        List<String> prepareSql =
+            dialect.getYstreamPrepareSql(
+                sourceConfig.getYstreamServerName(),
+                sourceConfig.getUsername(),
+                context.getStreamSplit().getStartScn1(),
+                sourceConfig.getSchemaList(),
+                sourceConfig.getTableList(),
+                sourceConfig.getYstreamOptions());
+
+        for (String sql : prepareSql) {
+          try {
+            statement.execute(sql);
+          } catch (SQLException e) {
+            LOGGER.error("初始化Ystream 服务失败, 执行SQL:{}", sql, e);
+            interrupted = true;
+            throw new FlinkRuntimeException("初始化Ystream 服务失败, 执行SQL:" + sql, e);
+          }
+        }
       } else {
         // 断点续传恢复
-        recoverStart(context);
+        // 查看serverName状态
+        this.serverName = sourceConfig.getYstreamServerName();
+        context.setServerName(serverName);
+        LOGGER.info("recover start for server: {}", serverName);
+        LOGGER.info("stream split:{}", context.getStreamSplit());
       }
+      startYstream(context);
     } catch (SQLException e) {
       throw e;
     }
@@ -143,23 +173,7 @@ public class YstreamReadTask implements ReadTask {
     return tableIdListMap;
   }
 
-  private void recoverStart(JdbcSourceFetchTaskContext context) throws SQLException {
-    // 查看serverName状态
-    this.serverName = sourceConfig.getYstreamServerName();
-    context.setServerName(serverName);
-    LOGGER.info("recover start for server: {}", serverName);
-    LOGGER.info("stream split:{}", context.getStreamSplit());
-    String status;
-    try (ResultSet resultSet =
-        statement.executeQuery(String.format(YSTREAM_SERVER_STATUS, serverName))) {
-      if (resultSet.next()) {
-        status = resultSet.getString(1);
-      } else {
-        throw new FlinkRuntimeException(
-            "ystream serverName:{} not exist, please check ystream server status, no revert");
-      }
-    }
-    LOGGER.info("ystream serverName:{} status:{}", serverName, status);
+  private void startYstream(JdbcSourceFetchTaskContext context) throws SQLException {
 
     try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
       boot.open(
@@ -176,6 +190,7 @@ public class YstreamReadTask implements ReadTask {
               .setQueueSize(sourceConfig.getYstreamOptions().getQueueSize())
               .setServerName(serverName)
               .build());
+      this.ystreamClientBoot = boot;
       while (!interrupted && context.isRunning()) {
         YstreamRecord next = boot.next();
         if (next != null) {
@@ -184,61 +199,6 @@ public class YstreamReadTask implements ReadTask {
       }
     } catch (YstreamException | FlinkException e) {
       throw new RuntimeException("yastream client open error: " + e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
-  }
-
-  private void firstStart(JdbcSourceFetchTaskContext context) {
-    this.serverName = sourceConfig.getYstreamServerName();
-    LOGGER.info("ystream serverName: {}", sourceConfig.getYstreamServerName());
-    LOGGER.info("stream split:{}", context.getStreamSplit());
-    // 创建YStream Server
-    LOGGER.info("初始化 Ystream 服务");
-    YashandbDialect dialect = new YashandbDialect();
-    List<String> prepareSql =
-        dialect.getYstreamPrepareSql(
-            sourceConfig.getYstreamServerName(),
-            sourceConfig.getUsername(),
-            context.getStreamSplit().getStartScn1(),
-            sourceConfig.getSchemaList(),
-            sourceConfig.getTableList(),
-            sourceConfig.getYstreamOptions());
-
-    for (String sql : prepareSql) {
-      try {
-        statement.execute(sql);
-      } catch (SQLException e) {
-        LOGGER.error("初始化Ystream 服务失败, 执行SQL:{}", sql, e);
-        interrupted = true;
-        throw new FlinkRuntimeException("初始化Ystream 服务失败, 执行SQL:" + sql, e);
-      }
-    }
-
-    try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
-      boot.open(
-          YstreamConfig.<YstreamRecord>builder()
-              .setHost(sourceConfig.getHostname())
-              .setPort(String.valueOf(sourceConfig.getPort()))
-              .setUser(sourceConfig.getUsername())
-              .setPassword(sourceConfig.getPassword())
-              .setDeserializer(new YstreamDeserializer())
-              .setRecoverPosition(context.getStreamSplit().getPosition())
-              .setStartMode(StartMode.RECOVER)
-              .setServerName(serverName)
-              .setPollTimeout(sourceConfig.getYstreamOptions().getPollTimeout())
-              .setClientResponseTimeout(sourceConfig.getYstreamOptions().getClientResponseTimeout())
-              .setQueueSize(sourceConfig.getYstreamOptions().getQueueSize())
-              .build());
-      while (!interrupted && context.isRunning()) {
-        YstreamRecord next = boot.next();
-        if (next != null) {
-          processRecord(next);
-        }
-      }
-    } catch (YstreamException | FlinkException e) {
-      interrupted = true;
-      throw new RuntimeException(e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
     }
@@ -305,12 +265,6 @@ public class YstreamReadTask implements ReadTask {
     }
   }
 
-  /**
-   * 此chunk只存在于after数据中
-   *
-   * @param chunk
-   * @param record
-   */
   private void handleYstreamChunk(YstreamChunk chunk, YstreamRecord record)
       throws YstreamSqlException {
     Column column = chunk.getColumn();
@@ -488,7 +442,7 @@ public class YstreamReadTask implements ReadTask {
     }
   }
 
-  /** 这里还有很大的优化空间。 */
+  /** There is still a lot of room for optimization here。 */
   private void queryLobData(
       Object[] objects,
       TableId tableId,
@@ -501,7 +455,8 @@ public class YstreamReadTask implements ReadTask {
     StringBuilder builder = new StringBuilder();
     List<String> primaryList = tableIdAndPrimaryKeyMap.get(tableId);
     if (primaryList == null || primaryList.isEmpty()) {
-      LOGGER.warn("无主键表：{} 无法查询lob列：{} 数据", tableId, lobAndColIdMap);
+      LOGGER.warn(
+          "no primary key table：{} ,unable to query lob column data：{}", tableId, lobAndColIdMap);
       return;
     }
     Map<String, Object> stringObjectMap = new HashMap<>();
@@ -519,7 +474,7 @@ public class YstreamReadTask implements ReadTask {
         .append("\".\"")
         .append(tableId.getTable())
         .append("\"")
-        // TODO:数据类型
+        // TODO: data type
         .append(" WHERE ")
         .append(
             stringObjectMap.entrySet().stream()
@@ -546,7 +501,8 @@ public class YstreamReadTask implements ReadTask {
           }
         }
       } else {
-        LOGGER.warn("主键表：{} 无法查询lob列：{} 数据", tableId, lobAndColIdMap);
+        LOGGER.warn(
+            "primary key table：{} , unable to query lob column data：{}", tableId, lobAndColIdMap);
       }
     } catch (SQLException e) {
       throw new FlinkRuntimeException("query table:" + tableId + " lob data error", e);
@@ -561,7 +517,7 @@ public class YstreamReadTask implements ReadTask {
 
   private void handleYstreamMetadata(YstreamMetadata ystreamLcr, YstreamRecord record)
       throws InterruptedException {
-    // 元数据信息，直接发送
+    // Metadata information, sent directly
     TableId tableId =
         new TableId(ystreamLcr.getTableId().getSchema(), ystreamLcr.getTableId().getTable());
     MetadataChangeEvent metadataChangeEvent =
@@ -593,8 +549,7 @@ public class YstreamReadTask implements ReadTask {
       if (!context.isRunning()) {
         break;
       }
-      SourceRecord record = sourceRecord;
-      this.context.getQueue().put(new DataChangeEvent(record));
+      this.context.getQueue().put(new DataChangeEvent(sourceRecord));
     }
     currentPosition = ystreamLcr.getPosition();
   }

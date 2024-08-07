@@ -1,6 +1,6 @@
 package com.sics.flink.connector.yashandb.source.cdc.record;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 
@@ -21,8 +21,6 @@ public final class SourceRecords {
   }
 
   public static SourceRecords fromSingleRecord(SourceRecord record) {
-    final List<SourceRecord> records = new ArrayList<>();
-    records.add(record);
-    return new SourceRecords(records);
+    return new SourceRecords(Collections.singletonList(record));
   }
 }

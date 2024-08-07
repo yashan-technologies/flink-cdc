@@ -33,10 +33,9 @@ public class SourceSplitSerializer
   @Override
   public byte[] serialize(SourceSplitBase split) throws IOException {
     try {
-      LOG.info("serialize: {}", split);
+      LOG.info("serialize : {}", split.splitId());
       if (split.isSnapshotSplit()) {
         // 序列化全量split
-        // TODO:
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
           oos.writeObject(split.asSnapshotSplit());
@@ -59,7 +58,7 @@ public class SourceSplitSerializer
 
   @Override
   public SourceSplitBase deserialize(int version, byte[] serialized) throws IOException {
-    LOG.info("deserialize:{}", serialized);
+    LOG.info("start deserialize");
     switch (version) {
       case 1:
       case 2:

@@ -8,11 +8,11 @@ public class SourceRecord {
   private TableId tableId;
 
   private final boolean isDataChangeEvent = true;
-  private TableSchema tableSchema;
+  private final TableSchema tableSchema;
 
-  private Operation op;
-  private Position position;
-  private ChangeEvent changeEvent;
+  private final Operation op;
+  private final Position position;
+  private final ChangeEvent changeEvent;
 
   public SourceRecord(
       TableId tableId,

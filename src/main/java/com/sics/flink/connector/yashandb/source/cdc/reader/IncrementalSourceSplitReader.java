@@ -15,6 +15,7 @@ import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
+import com.sics.ystream.result.Position;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayDeque;
@@ -50,6 +51,8 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
   private final IncrementalSourceReaderContext context;
 
+  private Thread appliedPositionThread;
+
   public IncrementalSourceSplitReader(
       int subtaskId,
       YashandbDialect dialect,
@@ -73,6 +76,14 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     } catch (Exception e) {
       LOG.warn("fetch data failed.", e);
       throw new IOException(e);
+    }
+  }
+
+  public void setYstreamClientBootAppliedPosition() {
+    Position appliedPosition = context.getAppliedPosition();
+    if (reusedStreamFetcher != null && appliedPosition != null) {
+      reusedStreamFetcher.setYstreamClientBootAppliedPosition(appliedPosition);
+      context.setAppliedPosition(null);
     }
   }
 
@@ -201,81 +212,6 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     }
   }
 
-  private ChangeEventRecords pollSplitRecords2() throws InterruptedException, SQLException {
-    Iterator<SourceRecords> dataIt = null;
-    if (currentFetcher == null) {
-      // (1) Reads stream split firstly and then read snapshot split
-      if (streamSplits.size() > 0) {
-        // the stream split may come from:
-        // (a) the initial stream split
-        // (b) added back stream-split in newly added table process
-        YashanDBStreamSplit nextSplit = streamSplits.poll();
-        submitStreamSplit(nextSplit);
-      } else if (snapshotSplits.size() > 0) {
-        submitSnapshotSplit(snapshotSplits.poll());
-      } else {
-        LOG.info("No available split to read.");
-      }
-
-      if (currentFetcher != null) {
-        dataIt = currentFetcher.pollSplitRecords();
-      } else {
-        currentSplitId = null;
-      }
-      return dataIt == null ? finishedSplit() : forRecords(dataIt);
-    } else if (currentFetcher instanceof IncrementalSourceScanFetcher) {
-      // (2) try to switch to stream split reading util current snapshot split finished
-      dataIt = currentFetcher.pollSplitRecords();
-      if (dataIt != null) {
-        // first fetch data of snapshot split, return and emit the records of snapshot split
-        ChangeEventRecords records;
-        if (context.isHasAssignedStreamSplit()) {
-          records = forNewAddedTableFinishedSplit(currentSplitId, dataIt);
-          closeScanFetcher();
-          closeStreamFetcher();
-        } else {
-          records = forRecords(dataIt);
-          YashanDBSnapshotSplit nextSplit = snapshotSplits.poll();
-          if (nextSplit != null) {
-            if (reusedScanFetcher == null) {
-              throw new IllegalStateException();
-            }
-            submitSnapshotSplit(nextSplit);
-          } else {
-            closeScanFetcher();
-          }
-        }
-        return records;
-      } else {
-        return finishedSplit();
-      }
-    } else if (currentFetcher instanceof IncrementalSourceStreamFetcher) {
-      // (3) switch to snapshot split reading if there are newly added snapshot splits
-      dataIt = currentFetcher.pollSplitRecords();
-      if (dataIt != null) {
-        // try to switch to read snapshot split if there are new added snapshot
-        YashanDBSnapshotSplit nextSplit = snapshotSplits.poll();
-        if (nextSplit != null) {
-          closeStreamFetcher();
-          LOG.info("It's turn to switch next fetch reader to snapshot split reader");
-          submitSnapshotSplit(nextSplit);
-        }
-        return ChangeEventRecords.forRecords(STREAM_SPLIT_ID, dataIt);
-      } else {
-        // null will be returned after receiving suspend stream event
-        // finish current stream split reading
-        closeStreamFetcher();
-        return finishedSplit();
-      }
-    } else {
-      throw new IllegalStateException("Unsupported reader type.");
-    }
-  }
-
-  public boolean canAssignNextSplit() {
-    return currentFetcher == null || currentFetcher.isFinished();
-  }
-
   private ChangeEventRecords finishedSplit() {
     final ChangeEventRecords finishedRecords = ChangeEventRecords.forFinishedSplit(currentSplitId);
     currentSplitId = null;
@@ -296,7 +232,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
   }
 
   private ChangeEventRecords forRecords(Iterator<SourceRecords> dataIt) {
-    // TODO: 如果Collections.singleton(splitId)有值，但是没有数据在里面，就发请求给fetchManager请求下一个split
+    // 如果Collections.singleton(splitId)有值，但是没有数据在里面，就发请求给fetchManager请求下一个split
     if (currentFetcher instanceof IncrementalSourceScanFetcher) {
       // 全量数据
       final ChangeEventRecords finishedRecords =

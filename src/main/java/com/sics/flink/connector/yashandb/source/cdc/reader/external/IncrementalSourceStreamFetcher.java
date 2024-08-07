@@ -55,6 +55,10 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
     this.pureStreamPhaseTables = new HashSet<>();
   }
 
+  public void setYstreamClientBootAppliedPosition(Position position) {
+    ((YashanDBStreamFetchTask) this.streamFetchTask).setYstreamClientBootAppliedPosition(position);
+  }
+
   @Override
   public void submitTask(FetchTask<SourceSplitBase> fetchTask) {
     this.streamFetchTask = fetchTask;

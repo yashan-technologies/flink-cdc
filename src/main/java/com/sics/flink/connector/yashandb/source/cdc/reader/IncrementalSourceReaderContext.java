@@ -20,11 +20,20 @@ public class IncrementalSourceReaderContext {
 
   private volatile Position position;
   private volatile String serverName;
+  private volatile Position appliedPosition;
 
   public IncrementalSourceReaderContext(SourceReaderContext sourceReaderContext) {
     this.sourceReaderContext = sourceReaderContext;
     this.isStreamSplitReaderSuspended = false;
     this.hasAssignedStreamSplit = false;
+  }
+
+  public Position getAppliedPosition() {
+    return appliedPosition;
+  }
+
+  public void setAppliedPosition(Position appliedPosition) {
+    this.appliedPosition = appliedPosition;
   }
 
   public Position getPosition() {

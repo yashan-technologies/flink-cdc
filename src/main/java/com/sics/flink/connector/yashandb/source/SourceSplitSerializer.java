@@ -32,18 +32,16 @@ public class SourceSplitSerializer
 
   @Override
   public byte[] serialize(SourceSplitBase split) throws IOException {
-    try {
+    try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
       LOG.info("serialize : {}", split.splitId());
       if (split.isSnapshotSplit()) {
         // 序列化全量split
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
           oos.writeObject(split.asSnapshotSplit());
         }
         return baos.toByteArray();
       } else {
         YashanDBStreamSplit streamSplit = split.asStreamSplit();
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
           oos.writeObject(StreamSplitTempConvert.of(streamSplit));
         }
@@ -92,9 +90,6 @@ public class SourceSplitSerializer
             (StreamSplitTempConvert.StreamSplitState) deserializedObject);
       }
       return null;
-    } catch (IOException | ClassNotFoundException e) {
-      // 处理异常
-      throw e;
     }
   }
 }

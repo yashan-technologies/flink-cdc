@@ -145,7 +145,8 @@ public class HybridSplitAssigner implements SplitAssigner {
     return new HybridPendingSplitsState(
         (SnapshotPendingSplitsState) snapshotSplitAssigner.snapshotState(checkpointId),
         new StreamPendingSplitsState(
-            isStreamSplitAssigned, StreamSplitTempConvert.of(streamSplit)));
+            isStreamSplitAssigned,
+            isStreamSplitAssigned ? StreamSplitTempConvert.of(streamSplit) : null));
   }
 
   @Override

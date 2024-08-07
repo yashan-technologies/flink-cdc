@@ -78,11 +78,6 @@ public class ChangeEventRecords implements RecordsWithSplitIds<SourceRecords> {
     return new ChangeEventRecords(splitId, recordsForSplit, Collections.emptySet());
   }
 
-  public static ChangeEventRecords forSnapshotFinishRecords(
-      final String splitId, final Iterator<SourceRecords> recordsForSplit) {
-    return new ChangeEventRecords(splitId, recordsForSplit, Collections.singleton(splitId));
-  }
-
   public static ChangeEventRecords forFinishedSplit(final String splitId) {
     return new ChangeEventRecords(null, null, Collections.singleton(splitId));
   }

@@ -17,7 +17,6 @@ import java.math.BigInteger;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +31,26 @@ public class YashanDBChunkSplitter {
 
   public YashanDBChunkSplitter(YashanDBSourceConfig config) {
     this.config = config;
+  }
+
+  private List<ChunkRange> splitUnevenlySizedChunksForRowId(
+      Connection connection, TableId tableId, String colName, Object min, Object max, int chunksize)
+      throws SQLException {
+    LOG.info("Use unevenly-sized chunks for table {}, the chunk size is {}", tableId, chunksize);
+    final List<ChunkRange> splits = new ArrayList<>();
+    Object chunkStart = null;
+    Object chunkEnd = nextChunkEnd(connection, min, tableId, colName, max, chunksize);
+
+    while (chunkEnd != null && isChunkEndLeMax(chunkEnd, max)) {
+      // we start from [null, min + chunk_size) and avoid [null, min)
+      splits.add(
+          new ChunkRange(chunkStart != null ? chunkStart.toString() : null, chunkEnd.toString()));
+      chunkStart = chunkEnd;
+      chunkEnd = nextChunkEnd(connection, chunkEnd, tableId, colName, max, chunksize);
+    }
+    // add the ending split
+    splits.add(new ChunkRange(chunkStart != null ? chunkStart.toString() : null, null));
+    return splits;
   }
 
   private List<ChunkRange> splitUnevenlySizedChunks(
@@ -81,7 +100,7 @@ public class YashanDBChunkSplitter {
     boolean chunkEndMaxCompare;
     if (chunkEnd != null) {
       if (chunkEnd instanceof YasRowID) {
-        return Arrays.equals(((YasRowID) chunkEnd).getBytes(), ((YasRowID) max).getBytes());
+        chunkEndMaxCompare = chunkEnd.toString().compareTo(max.toString()) >= 0;
       } else {
         Comparable<Object> c1 = (Comparable<Object>) chunkEnd;
         Comparable<Object> c2 = (Comparable<Object>) max;
@@ -133,7 +152,8 @@ public class YashanDBChunkSplitter {
 
     // use ROWID get splitUnevenlySizedChunks by default
     if (splitColumnName.equals("ROWID")) {
-      return splitUnevenlySizedChunks(connection, tableId, splitColumnName, min, max, chunkSize);
+      return splitUnevenlySizedChunksForRowId(
+          connection, tableId, splitColumnName, min, max, chunkSize);
     }
 
     if (isSplitColumn(tableColumn)) {

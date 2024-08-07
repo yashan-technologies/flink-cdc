@@ -4,10 +4,10 @@ import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.source.cdc.reader.JdbcSourceFetchTaskContext;
-import com.sics.flink.connector.yashandb.source.cdc.record.DataChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.DmlChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.Operation;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
+import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -69,7 +69,7 @@ public class SnapshotReadTask implements ReadTask {
         row[i] = converters[i].convert(resultSet.getObject(i + 1));
       }
       SourceRecord sourceRecord = createSourceRecord(row, snapshotSplit.getTableSchema());
-      this.context.getQueue().put(new DataChangeEvent(sourceRecord));
+      this.context.getQueue().put(SourceRecords.fromSingleRecord(sourceRecord));
     }
   }
 

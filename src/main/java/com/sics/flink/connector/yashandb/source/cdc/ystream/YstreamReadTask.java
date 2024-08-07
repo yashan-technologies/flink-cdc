@@ -6,11 +6,11 @@ import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.source.cdc.reader.JdbcSourceFetchTaskContext;
 import com.sics.flink.connector.yashandb.source.cdc.record.ChangeEvent;
-import com.sics.flink.connector.yashandb.source.cdc.record.DataChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.DmlChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.MetadataChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.Operation;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
+import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.record.YstreamRecord;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.utils.DataUtils;
@@ -535,7 +535,7 @@ public class YstreamReadTask implements ReadTask {
             // YstreamMetadata does not have a position
             currentPosition,
             metadataChangeEvent);
-    this.context.getQueue().put(new DataChangeEvent(sourceRecord));
+    this.context.getQueue().put(SourceRecords.fromSingleRecord(sourceRecord));
   }
 
   private void handleYstreamXactCommit(YstreamXactCommit ystreamLcr) throws InterruptedException {
@@ -545,12 +545,8 @@ public class YstreamReadTask implements ReadTask {
       LOGGER.trace("Transaction {} not found, commit skipped.", transactionId);
       return;
     }
-    for (SourceRecord sourceRecord : transaction.getEvents()) {
-      if (!context.isRunning()) {
-        break;
-      }
-      this.context.getQueue().put(new DataChangeEvent(sourceRecord));
-    }
+
+    this.context.getQueue().put(new SourceRecords(transaction.getEvents()));
     currentPosition = ystreamLcr.getPosition();
   }
 

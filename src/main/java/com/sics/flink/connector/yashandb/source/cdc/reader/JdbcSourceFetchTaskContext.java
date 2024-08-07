@@ -3,13 +3,11 @@ package com.sics.flink.connector.yashandb.source.cdc.reader;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.source.cdc.reader.external.FetchTask;
-import com.sics.flink.connector.yashandb.source.cdc.record.DataChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
+import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
-import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import com.sics.ystream.result.Position;
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Struct;
 import java.util.ArrayList;
@@ -20,8 +18,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 
 /** fetch task 上下文。 */
 public class JdbcSourceFetchTaskContext implements FetchTask.Context {
-  private Connection connection;
-  private ArrayBlockingQueue<DataChangeEvent> queue;
+  private ArrayBlockingQueue<SourceRecords> queue;
   private YashanDBSourceConfig sourceConfig;
   private YashanDBStreamSplit streamSplit;
   private boolean isRunning = true;
@@ -29,7 +26,6 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
 
   public JdbcSourceFetchTaskContext(YashanDBSourceConfig sourceConfig) throws SQLException {
     this.sourceConfig = sourceConfig;
-    this.connection = YashanDBQueryUtils.createConnecion(sourceConfig);
   }
 
   @Override
@@ -50,11 +46,7 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
     return streamSplit;
   }
 
-  public Connection getConnection() {
-    return connection;
-  }
-
-  public ArrayBlockingQueue<DataChangeEvent> getQueue() {
+  public ArrayBlockingQueue<SourceRecords> getQueue() {
     return queue;
   }
 

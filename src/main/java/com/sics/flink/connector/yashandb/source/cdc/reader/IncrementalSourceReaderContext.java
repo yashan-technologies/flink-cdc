@@ -49,9 +49,6 @@ public class IncrementalSourceReaderContext {
   }
 
   public void setPosition(Position position) {
-    if (position == null) {
-      LOG.error("Unexpected logPosition ");
-    }
     this.position = position;
   }
 

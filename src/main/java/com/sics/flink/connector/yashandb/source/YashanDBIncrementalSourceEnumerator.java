@@ -75,15 +75,6 @@ public class YashanDBIncrementalSourceEnumerator
     this.boundedness = boundedness;
   }
 
-  /**
-   * 发现splits.
-   *
-   * @return
-   */
-  private List<SourceSplitBase> discoverSplits() {
-    return new ArrayList<>();
-  }
-
   @Override
   public void handleSourceEvent(int subtaskId, SourceEvent sourceEvent) {
     if (sourceEvent instanceof FinishedSnapshotSplitsReportEvent) {
@@ -182,7 +173,6 @@ public class YashanDBIncrementalSourceEnumerator
   public byte[] serialize(SourceSplitBase split) throws RuntimeException {
     if (split.isSnapshotSplit()) {
       // 序列化全量split
-      // TODO:
       ByteArrayOutputStream baos = new ByteArrayOutputStream();
       try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
         oos.writeObject(split.asSnapshotSplit());

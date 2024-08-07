@@ -19,6 +19,7 @@ import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplitState;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplitState;
+import com.sics.ystream.result.Position;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
@@ -57,7 +58,8 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
   private YashanDBSourceConfig sourceConfig;
 
   /**
-   * Steam split在split阅读器中暂停读取并等待枚举器中的LatestFinishedSplitsNumberEvent，稍后将添加Spilt并变为未完成的StreamSplits。
+   * Stream
+   * split在split阅读器中暂停读取并等待枚举器中的LatestFinishedSplitsNumberEvent，稍后将添加Spilt并变为未完成的StreamSplits。
    */
   protected volatile YashanDBStreamSplit suspendedStreamSplit;
 
@@ -68,6 +70,8 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
    * and add back to split reader if snapshot split information is enough.
    */
   protected final Map<String, YashanDBStreamSplit> uncompletedStreamSplits;
+
+  protected Position previousPosition;
 
   public YashanDBSourceReader(
       FutureCompletingBlockingQueue<RecordsWithSplitIds<SourceRecords>> elementsQueue,
@@ -122,7 +126,6 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
     } else {
       LOG.info("split {} has finished", finishedSplitIds);
-      System.out.println("进入finish ");
       // 全量已经完成的分块
       if (finishedSplitIds.size() != 1) {
         throw new IllegalStateException();
@@ -298,12 +301,11 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
     logCurrentStreamScn(unfinishedSplits, checkpointId);
     LOG.info("snapshot:{}", unfinishedSplits);
-    for (SourceSplitBase sourceSplit : unfinishedSplits) {
-      if (sourceSplit.isStreamSplit()) {
-        if (sourceSplit.asStreamSplit().getPosition() == null) {
-          System.out.println();
-        }
-      }
+
+    if (previousPosition != null) {
+      // Push down position, clear archive information.
+      incrementalSourceReaderContext.setAppliedPosition(previousPosition);
+      previousPosition = incrementalSourceReaderContext.getPosition();
     }
     return unfinishedSplits;
   }

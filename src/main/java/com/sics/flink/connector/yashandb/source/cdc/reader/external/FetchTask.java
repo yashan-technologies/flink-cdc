@@ -2,8 +2,8 @@ package com.sics.flink.connector.yashandb.source.cdc.reader.external;
 
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.metadata.TableId;
-import com.sics.flink.connector.yashandb.source.cdc.record.DataChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
+import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.ystream.result.Position;
 import java.sql.SQLException;
@@ -34,7 +34,7 @@ public interface FetchTask<Split> {
 
     void configure(SourceSplitBase sourceSplit);
 
-    ArrayBlockingQueue<DataChangeEvent> getQueue();
+    ArrayBlockingQueue<SourceRecords> getQueue();
 
     TableId getTableId(SourceRecord record);
 

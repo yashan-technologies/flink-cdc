@@ -1,8 +1,6 @@
 package com.sics.flink.connector.yashandb.source.cdc.reader.external;
 
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
-import com.sics.flink.connector.yashandb.source.cdc.record.DataChangeEvent;
-import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecord;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
@@ -31,7 +29,7 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
 
   private final FetchTask.Context taskContext;
   private final ExecutorService executorService;
-  private volatile ArrayBlockingQueue<DataChangeEvent> queue;
+  private volatile ArrayBlockingQueue<SourceRecords> queue;
   private volatile Throwable readException;
 
   // task to read snapshot for current split
@@ -101,20 +99,18 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
       while (!reachEnd) {
         checkReadException();
         // TODO: 批量读取
-        DataChangeEvent batch = queue.poll(5, TimeUnit.MILLISECONDS);
-        while (batch == null && snapshotSplitReadTask.isRunning()) {
-          batch = queue.poll(5, TimeUnit.MILLISECONDS);
+        SourceRecords batchs = queue.poll(5, TimeUnit.MILLISECONDS);
+        while (batchs == null && snapshotSplitReadTask.isRunning()) {
+          batchs = queue.poll(5, TimeUnit.MILLISECONDS);
         }
-        if (batch == null) {
-          batch = queue.poll(5, TimeUnit.MILLISECONDS);
-          if (batch == null) {
+        if (batchs == null) {
+          batchs = queue.poll(5, TimeUnit.MILLISECONDS);
+          if (batchs == null) {
             break;
           }
         }
-        final List<SourceRecord> normalizedRecords = new ArrayList<>();
-        normalizedRecords.add(batch.getRecord());
         final List<SourceRecords> sourceRecordsSet = new ArrayList<>();
-        sourceRecordsSet.add(new SourceRecords(normalizedRecords));
+        sourceRecordsSet.add(batchs);
         return sourceRecordsSet.iterator();
       }
       // snapshot split return its data once

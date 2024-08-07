@@ -12,14 +12,11 @@ public class JsonYstreamDeserializationSchema implements YstreamDeserializationS
 
   @Override
   public void deserialize(SourceRecord record, Collector<String> out) throws Exception {
-    System.out.println("record 接收");
-    String jsonString = null;
     try {
-      jsonString = mapper.writeValueAsString(record);
+      out.collect(mapper.writeValueAsString(record));
     } catch (JsonProcessingException e) {
       throw e;
     }
-    out.collect(jsonString);
   }
 
   @Override

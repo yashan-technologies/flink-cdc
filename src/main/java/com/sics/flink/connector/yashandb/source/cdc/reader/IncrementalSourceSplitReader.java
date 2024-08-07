@@ -21,8 +21,10 @@ import java.sql.SQLException;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import javax.annotation.Nullable;
 import org.apache.flink.connector.base.source.reader.RecordsWithSplitIds;
 import org.apache.flink.connector.base.source.reader.splitreader.SplitReader;
@@ -51,7 +53,8 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
   private final IncrementalSourceReaderContext context;
 
-  private Thread appliedPositionThread;
+  private final ScheduledExecutorService workerExecutor;
+  private boolean isScheduled = false;
 
   public IncrementalSourceSplitReader(
       int subtaskId,
@@ -64,6 +67,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     this.dialect = dialect;
     this.sourceConfig = sourceConfig;
     this.context = context;
+    workerExecutor = new ScheduledThreadPoolExecutor(1);
   }
 
   @Override
@@ -71,6 +75,11 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
     try {
       suspendStreamReaderIfNeed();
+      if (!isScheduled) {
+        workerExecutor.schedule(
+            this::setYstreamClientBootAppliedPosition, 1200L, TimeUnit.MILLISECONDS);
+        isScheduled = true;
+      }
       // fetch下一批数据
       return pollSplitRecords();
     } catch (Exception e) {
@@ -80,10 +89,15 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
   }
 
   public void setYstreamClientBootAppliedPosition() {
-    Position appliedPosition = context.getAppliedPosition();
-    if (reusedStreamFetcher != null && appliedPosition != null) {
-      reusedStreamFetcher.setYstreamClientBootAppliedPosition(appliedPosition);
-      context.setAppliedPosition(null);
+    try {
+      Position appliedPosition = context.getAppliedPosition();
+      if (reusedStreamFetcher != null && appliedPosition != null) {
+        LOG.info("push down position:{}", appliedPosition);
+        reusedStreamFetcher.setYstreamClientBootAppliedPosition(appliedPosition);
+        context.setAppliedPosition(null);
+      }
+    } catch (Exception e) {
+      e.printStackTrace();
     }
   }
 
@@ -127,12 +141,13 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     Iterator<SourceRecords> dataIt = null;
     if (this.currentFetcher == null) {
       if (!this.streamSplits.isEmpty()) {
-        System.out.println("提交submitStreamSplit");
         YashanDBStreamSplit nextSplit = this.streamSplits.poll();
+        LOG.info("submit stream split: {}", nextSplit);
         this.submitStreamSplit(nextSplit);
       } else if (!snapshotSplits.isEmpty()) {
-        System.out.println("提交submitSnapshotSplit");
-        submitSnapshotSplit(Objects.requireNonNull(snapshotSplits.poll()));
+        YashanDBSnapshotSplit snapshotSplit = snapshotSplits.poll();
+        LOG.info("submit snapshot split: {}", snapshotSplit);
+        submitSnapshotSplit(snapshotSplit);
       } else {
         LOG.info("No available split to read.");
       }
@@ -159,32 +174,24 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
           return records;
         }
         // 有发派的流式split
-        if (context.isHasAssignedStreamSplit()) {
-          records = forNewAddedTableFinishedSplit(currentSplitId, dataIt);
-          closeScanFetcher();
-          closeStreamFetcher();
+        records = forRecords(dataIt);
+        if (((IncrementalSourceScanFetcher) currentFetcher).hasNextElement()) {
+          context.setPosition(currentFetcher.getPosition());
+          return records;
+        }
+        // 发送新的snapshot
+        YashanDBSnapshotSplit nextSplit = snapshotSplits.poll();
+        if (nextSplit != null) {
+          if (reusedScanFetcher == null) {
+            throw new IllegalStateException();
+          }
+          submitSnapshotSplit(nextSplit);
         } else {
-          records = forRecords(dataIt);
-          if (((IncrementalSourceScanFetcher) currentFetcher).hasNextElement()) {
-            context.setPosition(currentFetcher.getPosition());
-            return records;
-          }
-          // 发送新的snapshot
-          YashanDBSnapshotSplit nextSplit = snapshotSplits.poll();
-          if (nextSplit != null) {
-            if (reusedScanFetcher == null) {
-              throw new IllegalStateException();
-            }
-            submitSnapshotSplit(nextSplit);
-          } else {
-            closeScanFetcher();
-          }
+          closeScanFetcher();
         }
         context.setPosition(currentFetcher.getPosition());
         return records;
       } else {
-        //        closeScanFetcher();
-        //        return finishedSplit();
         if (context.isHasAssignedStreamSplit()) {
           ChangeEventRecords records = forNewAddedTableFinishedSplit(currentSplitId, dataIt);
           context.setPosition(currentFetcher.getPosition());
@@ -232,16 +239,9 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
   }
 
   private ChangeEventRecords forRecords(Iterator<SourceRecords> dataIt) {
-    // 如果Collections.singleton(splitId)有值，但是没有数据在里面，就发请求给fetchManager请求下一个split
-    if (currentFetcher instanceof IncrementalSourceScanFetcher) {
-      // 全量数据
-      final ChangeEventRecords finishedRecords =
-          ChangeEventRecords.forRecords(currentSplitId, dataIt);
-      //            closeScanFetcher();
-      return finishedRecords;
-    } else {
-      return ChangeEventRecords.forRecords(currentSplitId, dataIt);
-    }
+    // If Collections. singleton (splitId) has a value but no data is inside, send a request to
+    // fetchManager to request the next split。
+    return ChangeEventRecords.forRecords(currentSplitId, dataIt);
   }
 
   private void submitSnapshotSplit(YashanDBSnapshotSplit snapshotSplit) throws SQLException {

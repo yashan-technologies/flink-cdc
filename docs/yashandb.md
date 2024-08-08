@@ -5,7 +5,7 @@ The YashanDB connector allows for reading data and write data from YashanDB data
 ## 版本说明
 
 - jdk version：jdk11以及以上
-- flink version：1.15、1.16、1.17、1.18
+- flink version：1.15
 - yashandb jdbc version: none
 - yashandb version: 23.2及以上
 

@@ -5,7 +5,7 @@ The YashanDB CDC connector allows for reading snapshot data and incremental data
 ## 版本说明
 
 - jdk version：jdk11以及以上
-- flink version：1.15、1.16、1.17、1.18
+- flink version：1.15
 - yashandb jdbc version: none
 - yashandb version: none
 

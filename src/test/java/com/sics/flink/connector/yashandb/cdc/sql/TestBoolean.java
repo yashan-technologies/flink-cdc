@@ -12,7 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** 测试yashandb-cdc数值类型：BOOLEAN */
-public class TestBoolean extends CdcTestBase {
+class TestBoolean extends CdcTestBase {
   private static final TableId SOURCE_TAB =
       new TableId(Configuration.yashandbUsername, "BOOLEAN_TAB");
   private static final TableId TARGET_TAB =

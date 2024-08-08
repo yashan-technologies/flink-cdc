@@ -143,9 +143,9 @@ public class YstreamReadTask implements ReadTask {
           try {
             statement.execute(sql);
           } catch (SQLException e) {
-            LOGGER.error("初始化Ystream 服务失败, 执行SQL:{}", sql, e);
+            LOGGER.error("init Ystream server fail, execute SQL:{}", sql, e);
             interrupted = true;
-            throw new FlinkRuntimeException("初始化Ystream 服务失败, 执行SQL:" + sql, e);
+            throw new FlinkRuntimeException("init Ystream server fail, execute SQL:" + sql, e);
           }
         }
       } else {
@@ -174,6 +174,7 @@ public class YstreamReadTask implements ReadTask {
   }
 
   private void startYstream(JdbcSourceFetchTaskContext context) throws SQLException {
+    LOGGER.info("start open ystream for ystream server:{}",serverName);
 
     try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
       boot.open(
@@ -553,7 +554,6 @@ public class YstreamReadTask implements ReadTask {
   @Override
   public void close() throws SQLException {
     interrupted = true;
-    LOGGER.info("start drop server:{}", serverName);
     context.getStreamSplit().setPosition(currentPosition);
 
     try {

@@ -1,6 +1,5 @@
 package com.sics.flink.connector.yashandb.dialect.yashandb;
 
-import com.google.common.primitives.Bytes;
 import com.sics.flink.connector.yashandb.converter.AbstractJdbcRowConverter;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
 import com.sics.flink.connector.yashandb.utils.DataUtils;
@@ -110,8 +109,8 @@ public class YashandbRowConverter extends AbstractJdbcRowConverter {
                     ? ((YasBlob) val).getBytes(1, (int) ((YasBlob) val).length())
                     : val instanceof Boolean
                         ? ((Boolean) val
-                            ? Bytes.toArray(Collections.singleton(1))
-                            : Bytes.toArray(Collections.singleton(0)))
+                            ? DataUtils.toArray(Collections.singleton(1))
+                            : DataUtils.toArray(Collections.singleton(0)))
                         : val.toString().getBytes();
 
       case INTERVAL_YEAR_MONTH:

@@ -38,8 +38,7 @@ public class SnapshotReadTask implements ReadTask {
   @Override
   public void init() throws FlinkException {
     // 创建数据源
-    LOGGER.info("正在初始化 Ystream read task");
-    System.out.println("read task 初始化");
+    LOGGER.info("start init snapshot read task");
     try {
       this.connection =
           DriverManager.getConnection(

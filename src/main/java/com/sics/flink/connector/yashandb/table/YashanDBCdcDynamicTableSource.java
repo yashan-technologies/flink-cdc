@@ -32,6 +32,7 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.YSTRE
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
 import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
@@ -52,7 +53,7 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.configuration.ReadableConfig;
-import org.apache.flink.shaded.guava31.com.google.common.util.concurrent.ThreadFactoryBuilder;
+import org.apache.flink.shaded.guava30.com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.apache.flink.table.api.ValidationException;
 import org.apache.flink.table.connector.ChangelogMode;
 import org.apache.flink.table.connector.Projection;
@@ -60,12 +61,10 @@ import org.apache.flink.table.connector.source.DynamicTableSource;
 import org.apache.flink.table.connector.source.LookupTableSource;
 import org.apache.flink.table.connector.source.ScanTableSource;
 import org.apache.flink.table.connector.source.SourceProvider;
+import org.apache.flink.table.connector.source.TableFunctionProvider;
 import org.apache.flink.table.connector.source.abilities.SupportsFilterPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsLimitPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsProjectionPushDown;
-import org.apache.flink.table.connector.source.lookup.LookupFunctionProvider;
-import org.apache.flink.table.connector.source.lookup.PartialCachingLookupProvider;
-import org.apache.flink.table.connector.source.lookup.cache.LookupCache;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.table.expressions.CallExpression;
 import org.apache.flink.table.expressions.ResolvedExpression;
@@ -87,8 +86,7 @@ public class YashanDBCdcDynamicTableSource
 
   private final InternalJdbcConnectionOptions options;
   private final JdbcReadOptions readOptions;
-  private final int lookupMaxRetryTimes;
-  @Nullable private final LookupCache cache;
+  @Nullable private final JdbcLookupOptions cache;
   private DataType physicalRowDataType;
   private final String dialectName;
   private long limit = -1;
@@ -101,13 +99,11 @@ public class YashanDBCdcDynamicTableSource
       ReadableConfig config,
       InternalJdbcConnectionOptions options,
       JdbcReadOptions readOptions,
-      int lookupMaxRetryTimes,
-      @Nullable LookupCache cache,
+      @Nullable JdbcLookupOptions cache,
       DataType physicalRowDataType) {
     this.config = config;
     this.options = options;
     this.readOptions = readOptions;
-    this.lookupMaxRetryTimes = lookupMaxRetryTimes;
     this.cache = cache;
     this.physicalRowDataType = physicalRowDataType;
     this.dialectName = options.getDialect().dialectName();
@@ -124,21 +120,16 @@ public class YashanDBCdcDynamicTableSource
       keyNames[i] = DataType.getFieldNames(physicalRowDataType).get(innerKeyArr[0]);
     }
     final RowType rowType = (RowType) physicalRowDataType.getLogicalType();
-    JdbcRowDataLookupFunction lookupFunction =
-        new JdbcRowDataLookupFunction(
-            options,
-            lookupMaxRetryTimes,
-            DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
-            DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
-            keyNames,
-            rowType,
-            resolvedPredicates,
-            pushdownParams);
-    if (cache != null) {
-      return PartialCachingLookupProvider.of(lookupFunction, cache);
-    } else {
-      return LookupFunctionProvider.of(lookupFunction);
-    }
+
+    return TableFunctionProvider.of(
+            new JdbcRowDataLookupFunction(
+                    options,
+                    cache,
+                    DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
+                    DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
+                    keyNames,
+                    rowType));
+
   }
 
   @Override
@@ -229,7 +220,7 @@ public class YashanDBCdcDynamicTableSource
   public DynamicTableSource copy() {
     YashanDBCdcDynamicTableSource newSource =
         new YashanDBCdcDynamicTableSource(
-            config, options, readOptions, lookupMaxRetryTimes, cache, physicalRowDataType);
+            config, options, readOptions, cache, physicalRowDataType);
     newSource.resolvedPredicates = new ArrayList<>(this.resolvedPredicates);
     newSource.pushdownParams = Arrays.copyOf(this.pushdownParams, this.pushdownParams.length);
     return newSource;
@@ -251,7 +242,6 @@ public class YashanDBCdcDynamicTableSource
     YashanDBCdcDynamicTableSource that = (YashanDBCdcDynamicTableSource) o;
     return Objects.equals(options, that.options)
         && Objects.equals(readOptions, that.readOptions)
-        && Objects.equals(lookupMaxRetryTimes, that.lookupMaxRetryTimes)
         && Objects.equals(cache, that.cache)
         && Objects.equals(physicalRowDataType, that.physicalRowDataType)
         && Objects.equals(dialectName, that.dialectName)
@@ -265,7 +255,6 @@ public class YashanDBCdcDynamicTableSource
     return Objects.hash(
         options,
         readOptions,
-        lookupMaxRetryTimes,
         cache,
         physicalRowDataType,
         dialectName,

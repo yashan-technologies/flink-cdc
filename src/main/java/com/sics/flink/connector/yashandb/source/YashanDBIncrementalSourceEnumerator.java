@@ -2,7 +2,6 @@ package com.sics.flink.connector.yashandb.source;
 
 import static com.sics.flink.connector.yashandb.source.cdc.assigner.AssignerStatus.isNewlyAddedAssigningSnapshotFinished;
 
-import com.google.common.collect.Lists;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.source.cdc.assigner.HybridSplitAssigner;
 import com.sics.flink.connector.yashandb.source.cdc.assigner.SplitAssigner;
@@ -38,6 +37,7 @@ import org.apache.flink.api.connector.source.SourceEvent;
 import org.apache.flink.api.connector.source.SplitEnumerator;
 import org.apache.flink.api.connector.source.SplitEnumeratorContext;
 import org.apache.flink.api.connector.source.SplitsAssignment;
+import org.apache.flink.shaded.guava30.com.google.common.collect.Lists;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -61,6 +61,7 @@ import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialectLoader;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
 import java.time.Duration;
 import java.util.Arrays;
@@ -75,9 +76,6 @@ import org.apache.flink.configuration.ConfigOption;
 import org.apache.flink.configuration.ConfigOptions;
 import org.apache.flink.configuration.ReadableConfig;
 import org.apache.flink.table.connector.source.DynamicTableSource;
-import org.apache.flink.table.connector.source.lookup.LookupOptions;
-import org.apache.flink.table.connector.source.lookup.cache.DefaultLookupCache;
-import org.apache.flink.table.connector.source.lookup.cache.LookupCache;
 import org.apache.flink.table.factories.DynamicTableSourceFactory;
 import org.apache.flink.table.factories.FactoryUtil;
 import org.apache.flink.table.types.DataType;
@@ -109,8 +107,7 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
         config,
         getJdbcOptions(helper.getOptions(), context.getClassLoader()),
         getJdbcReadOptions(helper.getOptions()),
-        helper.getOptions().get(LookupOptions.MAX_RETRIES),
-        getLookupCache(config),
+        getJdbcLookupOptions(config),
         context.getPhysicalRowDataType());
   }
 
@@ -186,23 +183,12 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
         .build();
   }
 
-  @Nullable
-  private LookupCache getLookupCache(ReadableConfig tableOptions) {
-    LookupCache cache = null;
-    // Legacy cache options
-    if (tableOptions.get(LOOKUP_CACHE_MAX_ROWS) > 0
-        && tableOptions.get(LOOKUP_CACHE_TTL).compareTo(Duration.ZERO) > 0) {
-      cache =
-          DefaultLookupCache.newBuilder()
-              .maximumSize(tableOptions.get(LOOKUP_CACHE_MAX_ROWS))
-              .expireAfterWrite(tableOptions.get(LOOKUP_CACHE_TTL))
-              .cacheMissingKey(tableOptions.get(LOOKUP_CACHE_MISSING_KEY))
-              .build();
-    }
-    if (tableOptions.get(LookupOptions.CACHE_TYPE).equals(LookupOptions.LookupCacheType.PARTIAL)) {
-      cache = DefaultLookupCache.fromConfig(tableOptions);
-    }
-    return cache;
+  private JdbcLookupOptions getJdbcLookupOptions(ReadableConfig readableConfig) {
+    return new JdbcLookupOptions(
+            readableConfig.get(LOOKUP_CACHE_MAX_ROWS),
+            readableConfig.get(LOOKUP_CACHE_TTL).toMillis(),
+            readableConfig.get(LOOKUP_MAX_RETRIES),
+            readableConfig.get(LOOKUP_CACHE_MISSING_KEY));
   }
 
   @Override
@@ -249,12 +235,6 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
     optionalOptions.add(HOSTNAME);
     optionalOptions.add(PORT);
     optionalOptions.add(MAX_RETRY_TIMEOUT);
-    optionalOptions.add(LookupOptions.CACHE_TYPE);
-    optionalOptions.add(LookupOptions.PARTIAL_CACHE_EXPIRE_AFTER_ACCESS);
-    optionalOptions.add(LookupOptions.PARTIAL_CACHE_EXPIRE_AFTER_WRITE);
-    optionalOptions.add(LookupOptions.PARTIAL_CACHE_MAX_ROWS);
-    optionalOptions.add(LookupOptions.PARTIAL_CACHE_CACHE_MISSING_KEY);
-    optionalOptions.add(LookupOptions.MAX_RETRIES);
     optionalOptions.add(MAX_QUEUE_SIZE);
     optionalOptions.add(YSTREAM_QUEUE_SIZE);
     optionalOptions.add(YSTREAM_CHECKPOINT_INTERVAL);
@@ -280,7 +260,11 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
             SINK_MAX_RETRIES,
             MAX_RETRY_TIMEOUT,
             SCAN_FETCH_SIZE,
-            SCAN_AUTO_COMMIT)
+            SCAN_AUTO_COMMIT,
+            LOOKUP_CACHE_MAX_ROWS,
+            LOOKUP_CACHE_TTL,
+            LOOKUP_MAX_RETRIES,
+            LOOKUP_CACHE_MISSING_KEY)
         .collect(Collectors.toSet());
   }
 

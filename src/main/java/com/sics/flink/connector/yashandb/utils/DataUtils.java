@@ -1,6 +1,7 @@
 package com.sics.flink.connector.yashandb.utils;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import javax.annotation.Nullable;
 
 public class DataUtils {
@@ -61,5 +62,17 @@ public class DataUtils {
     long years = mouths / 12;
     long months = mouths % 12; // 这里假设每个月是30天
     return years + "-" + months;
+  }
+
+  public static byte[] toArray(Collection<? extends Number> collection) {
+    Object[] boxedArray = collection.toArray();
+    int len = boxedArray.length;
+    byte[] array = new byte[len];
+
+    for(int i = 0; i < len; ++i) {
+
+      array[i] = ((Number)boxedArray[i]).byteValue();
+    }
+    return array;
   }
 }

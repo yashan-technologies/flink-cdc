@@ -20,6 +20,7 @@ package com.sics.flink.connector.yashandb.table;
 
 import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
 import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
 import com.sics.flink.connector.yashandb.split.CompositeJdbcParameterValuesProvider;
 import com.sics.flink.connector.yashandb.split.JdbcGenericParameterValuesProvider;
@@ -43,13 +44,11 @@ import org.apache.flink.table.connector.source.DynamicTableSource;
 import org.apache.flink.table.connector.source.InputFormatProvider;
 import org.apache.flink.table.connector.source.LookupTableSource;
 import org.apache.flink.table.connector.source.ScanTableSource;
+import org.apache.flink.table.connector.source.TableFunctionProvider;
 import org.apache.flink.table.connector.source.abilities.SupportsFilterPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsLimitPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsProjectionPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsReadingMetadata;
-import org.apache.flink.table.connector.source.lookup.LookupFunctionProvider;
-import org.apache.flink.table.connector.source.lookup.PartialCachingLookupProvider;
-import org.apache.flink.table.connector.source.lookup.cache.LookupCache;
 import org.apache.flink.table.expressions.CallExpression;
 import org.apache.flink.table.expressions.ResolvedExpression;
 import org.apache.flink.table.types.DataType;
@@ -72,7 +71,7 @@ public class JdbcDynamicTableSource
   private final InternalJdbcConnectionOptions options;
   private final JdbcReadOptions readOptions;
   private final int lookupMaxRetryTimes;
-  @Nullable private final LookupCache cache;
+  @Nullable private final JdbcLookupOptions lookupOptions;
   private DataType physicalRowDataType;
   private final String dialectName;
   private long limit = -1;
@@ -84,14 +83,13 @@ public class JdbcDynamicTableSource
       ReadableConfig config,
       InternalJdbcConnectionOptions options,
       JdbcReadOptions readOptions,
-      int lookupMaxRetryTimes,
-      @Nullable LookupCache cache,
+      @Nullable JdbcLookupOptions cache,
       DataType physicalRowDataType) {
     this.config = config;
     this.options = options;
     this.readOptions = readOptions;
-    this.lookupMaxRetryTimes = lookupMaxRetryTimes;
-    this.cache = cache;
+    this.lookupMaxRetryTimes = cache.getMaxRetryTimes();
+    this.lookupOptions = cache;
     this.physicalRowDataType = physicalRowDataType;
     this.dialectName = options.getDialect().dialectName();
   }
@@ -107,21 +105,14 @@ public class JdbcDynamicTableSource
       keyNames[i] = DataType.getFieldNames(physicalRowDataType).get(innerKeyArr[0]);
     }
     final RowType rowType = (RowType) physicalRowDataType.getLogicalType();
-    JdbcRowDataLookupFunction lookupFunction =
-        new JdbcRowDataLookupFunction(
-            options,
-            lookupMaxRetryTimes,
-            DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
-            DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
-            keyNames,
-            rowType,
-            resolvedPredicates,
-            pushdownParams);
-    if (cache != null) {
-      return PartialCachingLookupProvider.of(lookupFunction, cache);
-    } else {
-      return LookupFunctionProvider.of(lookupFunction);
-    }
+    return TableFunctionProvider.of(
+            new JdbcRowDataLookupFunction(
+                    options,
+                    lookupOptions,
+                    DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
+                    DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
+                    keyNames,
+                    rowType));
   }
 
   @Override
@@ -211,7 +202,7 @@ public class JdbcDynamicTableSource
   public DynamicTableSource copy() {
     JdbcDynamicTableSource newSource =
         new JdbcDynamicTableSource(
-            config, options, readOptions, lookupMaxRetryTimes, cache, physicalRowDataType);
+            config, options, readOptions, lookupOptions, physicalRowDataType);
     newSource.resolvedPredicates = new ArrayList<>(this.resolvedPredicates);
     newSource.pushdownParams = Arrays.copyOf(this.pushdownParams, this.pushdownParams.length);
     return newSource;
@@ -234,7 +225,7 @@ public class JdbcDynamicTableSource
     return Objects.equals(options, that.options)
         && Objects.equals(readOptions, that.readOptions)
         && Objects.equals(lookupMaxRetryTimes, that.lookupMaxRetryTimes)
-        && Objects.equals(cache, that.cache)
+        && Objects.equals(lookupOptions, that.lookupOptions)
         && Objects.equals(physicalRowDataType, that.physicalRowDataType)
         && Objects.equals(dialectName, that.dialectName)
         && Objects.equals(limit, that.limit)
@@ -248,7 +239,7 @@ public class JdbcDynamicTableSource
         options,
         readOptions,
         lookupMaxRetryTimes,
-        cache,
+            lookupOptions,
         physicalRowDataType,
         dialectName,
         limit,

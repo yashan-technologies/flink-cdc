@@ -290,6 +290,8 @@ public class YashandbDialect extends AbstractDialect {
         return data.toString();
       case YasTypes.DECIMAL:
       case YasTypes.BIGINT:
+        // rowid
+      case 0:
         return "'" + data.toString() + "'";
       default:
         throw new FlinkRuntimeException("not support split data type: " + colType);

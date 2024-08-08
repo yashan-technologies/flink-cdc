@@ -106,13 +106,13 @@ public class JdbcDynamicTableSource
     }
     final RowType rowType = (RowType) physicalRowDataType.getLogicalType();
     return TableFunctionProvider.of(
-            new JdbcRowDataLookupFunction(
-                    options,
-                    lookupOptions,
-                    DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
-                    DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
-                    keyNames,
-                    rowType));
+        new JdbcRowDataLookupFunction(
+            options,
+            lookupOptions,
+            DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
+            DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
+            keyNames,
+            rowType));
   }
 
   @Override
@@ -239,7 +239,7 @@ public class JdbcDynamicTableSource
         options,
         readOptions,
         lookupMaxRetryTimes,
-            lookupOptions,
+        lookupOptions,
         physicalRowDataType,
         dialectName,
         limit,

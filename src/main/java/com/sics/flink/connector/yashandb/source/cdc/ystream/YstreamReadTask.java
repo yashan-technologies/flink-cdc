@@ -174,7 +174,7 @@ public class YstreamReadTask implements ReadTask {
   }
 
   private void startYstream(JdbcSourceFetchTaskContext context) throws SQLException {
-    LOGGER.info("start open ystream for ystream server:{}",serverName);
+    LOGGER.info("start open ystream for ystream server:{}", serverName);
 
     try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
       boot.open(

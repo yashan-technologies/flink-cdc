@@ -122,14 +122,13 @@ public class YashanDBCdcDynamicTableSource
     final RowType rowType = (RowType) physicalRowDataType.getLogicalType();
 
     return TableFunctionProvider.of(
-            new JdbcRowDataLookupFunction(
-                    options,
-                    cache,
-                    DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
-                    DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
-                    keyNames,
-                    rowType));
-
+        new JdbcRowDataLookupFunction(
+            options,
+            cache,
+            DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
+            DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
+            keyNames,
+            rowType));
   }
 
   @Override
@@ -219,8 +218,7 @@ public class YashanDBCdcDynamicTableSource
   @Override
   public DynamicTableSource copy() {
     YashanDBCdcDynamicTableSource newSource =
-        new YashanDBCdcDynamicTableSource(
-            config, options, readOptions, cache, physicalRowDataType);
+        new YashanDBCdcDynamicTableSource(config, options, readOptions, cache, physicalRowDataType);
     newSource.resolvedPredicates = new ArrayList<>(this.resolvedPredicates);
     newSource.pushdownParams = Arrays.copyOf(this.pushdownParams, this.pushdownParams.length);
     return newSource;

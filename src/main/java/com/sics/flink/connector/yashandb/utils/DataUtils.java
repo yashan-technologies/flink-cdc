@@ -69,9 +69,9 @@ public class DataUtils {
     int len = boxedArray.length;
     byte[] array = new byte[len];
 
-    for(int i = 0; i < len; ++i) {
+    for (int i = 0; i < len; ++i) {
 
-      array[i] = ((Number)boxedArray[i]).byteValue();
+      array[i] = ((Number) boxedArray[i]).byteValue();
     }
     return array;
   }

@@ -14,7 +14,6 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
-
 import org.apache.flink.shaded.guava30.com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
@@ -80,7 +79,7 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
           try {
             snapshotSplitReadTask.execute(taskContext);
           } catch (Exception e) {
-            LOG.info("snapshot query data error",e);
+            LOG.info("snapshot query data error", e);
             setReadException(e);
           }
         });

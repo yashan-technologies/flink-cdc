@@ -29,16 +29,10 @@ import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnection
 import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
 import java.io.IOException;
-import java.io.Serializable;
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.annotation.VisibleForTesting;
 import org.apache.flink.table.data.RowData;
@@ -118,18 +112,11 @@ public class JdbcRowDataLookupFunction extends TableFunction<RowData> {
     }
   }
 
-
   private void establishConnectionAndStatement() throws SQLException, ClassNotFoundException {
     Connection dbConn = connectionProvider.getOrEstablishConnection();
-    statement = FieldNamedPreparedStatement.prepareStatement(
-            dbConn,
-            query,
-            keyNames,
-            "",
-            0,
-            schemaName,
-            tableName,
-            false);
+    statement =
+        FieldNamedPreparedStatement.prepareStatement(
+            dbConn, query, keyNames, "", 0, schemaName, tableName, false);
   }
 
   @Override

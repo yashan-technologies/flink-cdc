@@ -63,14 +63,12 @@ import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnection
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.annotation.Nullable;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.configuration.ConfigOption;
 import org.apache.flink.configuration.ConfigOptions;
@@ -185,10 +183,10 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
 
   private JdbcLookupOptions getJdbcLookupOptions(ReadableConfig readableConfig) {
     return new JdbcLookupOptions(
-            readableConfig.get(LOOKUP_CACHE_MAX_ROWS),
-            readableConfig.get(LOOKUP_CACHE_TTL).toMillis(),
-            readableConfig.get(LOOKUP_MAX_RETRIES),
-            readableConfig.get(LOOKUP_CACHE_MISSING_KEY));
+        readableConfig.get(LOOKUP_CACHE_MAX_ROWS),
+        readableConfig.get(LOOKUP_CACHE_TTL).toMillis(),
+        readableConfig.get(LOOKUP_MAX_RETRIES),
+        readableConfig.get(LOOKUP_CACHE_MISSING_KEY));
   }
 
   @Override

@@ -300,7 +300,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
     }
 
     logCurrentStreamScn(unfinishedSplits, checkpointId);
-    LOG.info("snapshot:{}", unfinishedSplits);
+    LOG.debug("snapshot:{}", unfinishedSplits);
 
     if (previousPosition != null) {
       // Push down position, clear archive information.

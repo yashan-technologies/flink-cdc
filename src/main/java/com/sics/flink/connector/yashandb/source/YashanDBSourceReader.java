@@ -395,12 +395,11 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
             receivedTotalFinishedSplitSize,
             streamSplit.getFinishedSnapshotSplit().size());
         //        streamSplit = toNormalStreamSplit(streamSplit, receivedTotalFinishedSplitSize);
-        System.out.println("????");
         uncompletedStreamSplits.put(streamSplit.splitId(), streamSplit);
       } else if (receivedMetaGroupId == expectedMetaGroupId) {
         Set<String> existedSplitsOfLastGroup =
             streamSplit.getFinishedSnapshotSplit().stream()
-                .map(snapshotSplit -> snapshotSplit.splitId())
+                .map(SourceSplitBase::splitId)
                 .collect(Collectors.toSet());
 
         List<YashanDBSnapshotSplit> newAddedMetadataGroup =
@@ -428,7 +427,6 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
   private void requestStreamSplitMetaIfNeeded(YashanDBStreamSplit streamSplit) {
     final String splitId = streamSplit.splitId();
-    System.out.println("?????????");
     LOG.info("The meta of stream split {} has been collected success", splitId);
     this.addSplits(Collections.singletonList(streamSplit));
   }

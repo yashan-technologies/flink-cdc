@@ -11,7 +11,6 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import org.apache.flink.core.io.SimpleVersionedSerializer;
-import org.apache.flink.core.memory.DataOutputSerializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,11 +18,6 @@ public class SourceSplitSerializer
     implements SimpleVersionedSerializer<SourceSplitBase>, Serializable {
   private static final Logger LOG = LoggerFactory.getLogger(SourceSplitSerializer.class);
   private static final int VERSION = 5;
-  private static final ThreadLocal<DataOutputSerializer> SERIALIZER_CACHE =
-      ThreadLocal.withInitial(() -> new DataOutputSerializer(64));
-
-  private static final int SNAPSHOT_SPLIT_FLAG = 1;
-  private static final int STREAM_SPLIT_FLAG = 2;
 
   @Override
   public int getVersion() {

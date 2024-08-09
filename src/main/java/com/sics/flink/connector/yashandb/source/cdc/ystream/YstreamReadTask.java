@@ -108,7 +108,7 @@ public class YstreamReadTask implements ReadTask {
     }
   }
 
-  public void setYstreamClientBootAppliedPosition(Position position) {
+  public void setWatermark(Position position) {
     this.ystreamClientBoot.setAppliedPosition(position);
   }
 

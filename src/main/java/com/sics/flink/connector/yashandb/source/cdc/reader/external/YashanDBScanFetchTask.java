@@ -30,7 +30,7 @@ public class YashanDBScanFetchTask implements FetchTask<SourceSplitBase> {
     readTask.execute((JdbcSourceFetchTaskContext) context);
     snapshotSplit.setReadFinished(true);
     taskRunning = false;
-
+    readTask.close();
     // 生成高水位线：（最高的scn）, 并发送处理
     // TODO: 以最高的水位线来做checkpoints处理？
     // TODO: 流读取优化？？？

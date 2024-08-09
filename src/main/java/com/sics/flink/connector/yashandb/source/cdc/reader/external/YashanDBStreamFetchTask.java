@@ -21,14 +21,14 @@ public class YashanDBStreamFetchTask implements FetchTask<SourceSplitBase> {
   public void execute(Context context) throws Exception {
     JdbcSourceFetchTaskContext sourceFetchContext = (JdbcSourceFetchTaskContext) context;
     taskRunning = true;
-    // Ystream入口
+    // Ystream enter
     readTask = new YstreamReadTask(sourceFetchContext.getSourceConfig());
     readTask.init();
     readTask.execute(sourceFetchContext);
   }
 
-  public void setYstreamClientBootAppliedPosition(Position position) {
-    this.readTask.setYstreamClientBootAppliedPosition(position);
+  public void setWatermark(Position position) {
+    this.readTask.setWatermark(position);
   }
 
   @Override

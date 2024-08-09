@@ -54,7 +54,7 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
   }
 
   public void setWatermark(Position position) {
-    ((YashanDBStreamFetchTask) this.streamFetchTask).setYstreamClientBootAppliedPosition(position);
+    ((YashanDBStreamFetchTask) this.streamFetchTask).setWatermark(position);
   }
 
   @Override

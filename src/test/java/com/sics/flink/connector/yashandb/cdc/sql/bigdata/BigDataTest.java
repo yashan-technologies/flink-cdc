@@ -146,6 +146,9 @@ class BigDataTest extends CdcTestBase {
       preparedStatement.setString(4, String.valueOf(i));
       preparedStatement.setString(5, String.valueOf(i));
       preparedStatement.addBatch();
+      if (i % 1000 == 0) {
+        preparedStatement.executeBatch();
+      }
     }
     preparedStatement.executeBatch();
     preparedStatement.close();

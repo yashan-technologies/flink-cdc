@@ -24,7 +24,6 @@ import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +35,6 @@ import org.apache.flink.api.connector.source.Boundedness;
 import org.apache.flink.api.connector.source.SourceEvent;
 import org.apache.flink.api.connector.source.SplitEnumerator;
 import org.apache.flink.api.connector.source.SplitEnumeratorContext;
-import org.apache.flink.api.connector.source.SplitsAssignment;
 import org.apache.flink.shaded.guava30.com.google.common.collect.Lists;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
@@ -229,26 +227,6 @@ public class YashanDBIncrementalSourceEnumerator
         }
       }
     }
-  }
-
-  protected void syncWithReaders(List<SourceSplitBase> sourceSplits, Throwable t) {
-    // TODO: 仅增量不会执行
-    if (t != null) {
-      throw new FlinkRuntimeException("Failed to list obtain registered readers due to:", t);
-    }
-    // 同步reader作用
-    // when the IncrementalSourceEnumerator restores or the communication failed between
-    // IncrementalSourceEnumerator and JdbcIncrementalSourceReader, it may missed some
-    // notification
-    // event.
-    // tell all JdbcIncrementalSourceReader(s) to report there finished but unacked splits.
-    Map<Integer, List<SourceSplitBase>> assignments = new HashMap<>();
-    int parallelism = context.currentParallelism();
-    for (SourceSplitBase split : sourceSplits) {
-      int owner = split.splitId().hashCode() % parallelism;
-      assignments.computeIfAbsent(owner, K -> new ArrayList<>()).add(split);
-    }
-    context.assignSplits(new SplitsAssignment<>(assignments));
   }
 
   protected int[] getRegisteredReader() {

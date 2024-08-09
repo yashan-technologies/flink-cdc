@@ -22,9 +22,8 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
+import java.util.Timer;
+import java.util.TimerTask;
 import javax.annotation.Nullable;
 import org.apache.flink.connector.base.source.reader.RecordsWithSplitIds;
 import org.apache.flink.connector.base.source.reader.splitreader.SplitReader;
@@ -53,7 +52,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
   private final IncrementalSourceReaderContext context;
 
-  private final ScheduledExecutorService workerExecutor;
+  private final Timer watermarkTimer;
   private boolean isScheduled = false;
 
   public IncrementalSourceSplitReader(
@@ -67,7 +66,20 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     this.dialect = dialect;
     this.sourceConfig = sourceConfig;
     this.context = context;
-    workerExecutor = new ScheduledThreadPoolExecutor(1);
+    watermarkTimer = new Timer();
+  }
+
+  public static class WaterMark extends TimerTask {
+    private IncrementalSourceSplitReader reader;
+
+    public WaterMark(IncrementalSourceSplitReader reader) {
+      this.reader = reader;
+    }
+
+    @Override
+    public void run() {
+      this.reader.setWatermark();
+    }
   }
 
   @Override
@@ -76,8 +88,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     try {
       suspendStreamReaderIfNeed();
       if (!isScheduled) {
-        workerExecutor.schedule(
-            this::setYstreamClientBootAppliedPosition, 1200L, TimeUnit.MILLISECONDS);
+        watermarkTimer.schedule(new WaterMark(this), 1200L, 5000L);
         isScheduled = true;
       }
       // fetch下一批数据
@@ -88,16 +99,16 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     }
   }
 
-  public void setYstreamClientBootAppliedPosition() {
+  public void setWatermark() {
     try {
       Position appliedPosition = context.getAppliedPosition();
       if (reusedStreamFetcher != null && appliedPosition != null) {
         LOG.info("push down position:{}", appliedPosition);
-        reusedStreamFetcher.setYstreamClientBootAppliedPosition(appliedPosition);
+        reusedStreamFetcher.setWatermark(appliedPosition);
         context.setAppliedPosition(null);
       }
     } catch (Exception e) {
-      e.printStackTrace();
+      LOG.warn("set watermark error", e);
     }
   }
 
@@ -133,6 +144,11 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
   @Override
   public void close() throws Exception {
+    try {
+      watermarkTimer.cancel();
+    } catch (Exception e) {
+      LOG.warn("ystream position push down close error", e);
+    }
     closeScanFetcher();
     closeStreamFetcher();
   }

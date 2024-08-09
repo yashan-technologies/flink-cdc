@@ -56,6 +56,7 @@ public class SnapshotReadTask implements ReadTask {
   public void execute(JdbcSourceFetchTaskContext context)
       throws SQLException, InterruptedException {
     String querySql = dialect.generateSplitQuerySql(snapshotSplit);
+    LOGGER.info("execute snapshot query sql:{}", querySql);
     ResultSet resultSet = statement.executeQuery(querySql);
     int columnCount = resultSet.getMetaData().getColumnCount();
     this.context = context;

@@ -306,6 +306,8 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
       // Push down position, clear archive information.
       incrementalSourceReaderContext.setAppliedPosition(previousPosition);
       previousPosition = incrementalSourceReaderContext.getPosition();
+    } else {
+      previousPosition = incrementalSourceReaderContext.getPosition();
     }
     return unfinishedSplits;
   }

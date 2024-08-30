@@ -17,6 +17,10 @@ import com.sics.flink.connector.yashandb.source.cdc.reader.IncrementalSourceSpli
 import com.sics.flink.connector.yashandb.source.cdc.reader.YashanDBEmitRecorder;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
+import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.function.Supplier;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.connector.source.Boundedness;
@@ -90,6 +94,8 @@ public class YashanDBIncrementalSource<T>
   public SplitEnumerator<SourceSplitBase, PendingSplitsState> createEnumerator(
       SplitEnumeratorContext<SourceSplitBase> splitEnumeratorContext) throws Exception {
     YashanDBSourceConfig config = configFactory.create(0);
+    // check ystream serverName
+    checkYStreamServerName(config);
     final SplitAssigner splitAssigner;
     if (config.getStartupOptions().isSnapshotOnly()) {
       splitAssigner =
@@ -101,6 +107,25 @@ public class YashanDBIncrementalSource<T>
     }
     return new YashanDBIncrementalSourceEnumerator(
         splitEnumeratorContext, config, splitAssigner, getBoundedness());
+  }
+
+  private void checkYStreamServerName(YashanDBSourceConfig config) throws SQLException {
+    try (Connection connection = YashanDBQueryUtils.createConnecion(config); ) {
+      ResultSet resultSet =
+          connection
+              .createStatement()
+              .executeQuery(
+                  String.format(
+                      "select 1 from V_$YSTREAM_SERVER where SERVER_NAME = '%s'",
+                      config.getYstreamServerName()));
+      if (resultSet.next()) {
+        throw new IllegalArgumentException(
+            "YashanDB YStream serverName '"
+                + config.getYstreamServerName()
+                + "' has existed in database,"
+                + " Please enter a non-existent option 'ystream.serverName' in V_$YSTREAM_SERVER.");
+      }
+    }
   }
 
   @Override

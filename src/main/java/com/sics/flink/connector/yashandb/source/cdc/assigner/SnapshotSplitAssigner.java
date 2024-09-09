@@ -18,6 +18,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import javax.annotation.Nullable;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,10 +105,17 @@ public class SnapshotSplitAssigner implements SplitAssigner {
     chunkSplitter = new YashanDBChunkSplitter(sourceConfig);
     connection = YashanDBQueryUtils.createConnecion(sourceConfig);
     startScn1 = YashanDBQueryUtils.currentRedoLogScn(connection);
-    Long oldTransactionStartScn = YashanDBQueryUtils.queryOldTransactionStartScn(connection);
-    if (oldTransactionStartScn != null) {
-      startScn1 = oldTransactionStartScn;
+    Long oldTransactionStartScn1 = YashanDBQueryUtils.queryOldTransactionStartScn(connection);
+    Long oldTransactionStartScn2 = YashanDBQueryUtils.queryOldTransactionStartScn(connection);
+    try {
+      TimeUnit.SECONDS.sleep(3);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new FlinkRuntimeException(
+          "Interrupted in query earliestActiveTxnScn and current Scn2.");
     }
+    startScn1 =
+        calculateEarliestActiveTxnScn(startScn1, oldTransactionStartScn1, oldTransactionStartScn2);
     startScn2 = YashanDBQueryUtils.currentRedoLogScn(connection);
     LOG.info("query scn finish, start scn1:{}, start scn2:{}. ", startScn1, startScn2);
     List<String> tableList = sourceConfig.getTableList();
@@ -120,6 +129,18 @@ public class SnapshotSplitAssigner implements SplitAssigner {
         tableIds = discoverySchema(schemaList);
       }
     }
+  }
+
+  private Long calculateEarliestActiveTxnScn(Long st, @Nullable Long e1, @Nullable Long e2) {
+    // 选择3个值当中的最小值
+    Long res = st;
+    if (e1 != null) {
+      res = res.compareTo(e1) < 0 ? res : e1;
+    }
+    if (e2 != null) {
+      res = res.compareTo(e2) < 0 ? res : e2;
+    }
+    return res;
   }
 
   private List<TableId> discoverySchema(List<String> schemaList) {

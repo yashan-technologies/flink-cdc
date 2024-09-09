@@ -2,6 +2,7 @@ package com.sics.flink.connector.yashandb.source;
 
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfigFactory;
+import com.sics.flink.connector.yashandb.constant.Constant;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
 import com.sics.flink.connector.yashandb.source.cdc.assigner.HybridSplitAssigner;
 import com.sics.flink.connector.yashandb.source.cdc.assigner.SnapshotSplitAssigner;
@@ -124,6 +125,19 @@ public class YashanDBIncrementalSource<T>
                 + config.getYstreamServerName()
                 + "' has existed in database,"
                 + " Please enter a non-existent option 'ystream.serverName' in V_$YSTREAM_SERVER.");
+      }
+      resultSet.close();
+      ResultSet resultSet1 =
+          statement.executeQuery(
+              String.format(
+                  "select count(*) from SYS.V_$YSTREAM_SERVER", config.getYstreamServerName()));
+      if (resultSet1.next()) {
+        int size = resultSet1.getInt(1);
+        if (size >= Constant.YSTREAM_LIMIT_SIZE) {
+          throw new IllegalArgumentException(
+              "The number of YStream server in the database has reached 32, and YashanDB's YStream server supports a maximum of 32. "
+                  + "Please manually execute 'EXEC DBMS_YSTREAM_ADM.DROP('ystream_server')' to delete the YStream server in' select * from V_$YSTREAM_SERVER'");
+        }
       }
     }
   }

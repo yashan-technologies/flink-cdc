@@ -13,4 +13,6 @@ public class Constant {
   public static final String YASHANDB_URL = "jdbc:yasdb://%s:%s/%s";
 
   public static final char QUOTE_CHAR = '"';
+
+  public static final int YSTREAM_LIMIT_SIZE = 32;
 }

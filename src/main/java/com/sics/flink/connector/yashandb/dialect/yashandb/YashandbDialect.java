@@ -33,11 +33,11 @@ public class YashandbDialect extends AbstractDialect {
   private static final int MIN_DECIMAL_PRECISION = 1;
 
   public String getCurrentScn() {
-    return "SELECT CURRENT_SCN FROM \"V_$DATABASE\"";
+    return "SELECT CURRENT_SCN FROM SYS.\"V_$DATABASE\"";
   }
 
   public String getOldTransactionStartScn() {
-    return "SELECT MIN(START_SCN) FROM V_$TRANSACTION WHERE STATUS = 'OPEN'";
+    return "SELECT MIN(START_SCN) FROM SYS.V_$TRANSACTION WHERE STATUS = 'OPEN'";
   }
 
   @Override

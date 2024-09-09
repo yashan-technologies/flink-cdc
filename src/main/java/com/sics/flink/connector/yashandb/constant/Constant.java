@@ -10,6 +10,7 @@ public class Constant {
   public static final String YASHANDB_DRIVER = "YashanDB JDBC Driver";
   public static final boolean IS_BATCH_ERROR = Boolean.TRUE;
   public static final String YASHANDB_DRIVER_CLASS = "com.yashandb.jdbc.Driver";
+  public static final String YASHANDB_URL = "jdbc:yasdb://%s:%s/%s";
 
   public static final char QUOTE_CHAR = '"';
 }

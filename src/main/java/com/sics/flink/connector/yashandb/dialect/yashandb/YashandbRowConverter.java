@@ -17,6 +17,7 @@ import java.sql.SQLException;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
@@ -33,6 +34,7 @@ import org.apache.flink.table.types.logical.LogicalType;
 import org.apache.flink.table.types.logical.LogicalTypeRoot;
 import org.apache.flink.table.types.logical.RowType;
 import org.apache.flink.table.types.logical.utils.LogicalTypeUtils;
+import org.apache.flink.util.Preconditions;
 
 /**
  * Runtime converter that responsible to convert between JDBC object and Flink internal object for
@@ -109,8 +111,8 @@ public class YashandbRowConverter extends AbstractJdbcRowConverter {
                     ? ((YasBlob) val).getBytes(1, (int) ((YasBlob) val).length())
                     : val instanceof Boolean
                         ? ((Boolean) val
-                            ? DataUtils.toArray(Collections.singleton(1))
-                            : DataUtils.toArray(Collections.singleton(0)))
+                            ? toArray(Collections.singleton(1))
+                            : toArray(Collections.singleton(0)))
                         : val.toString().getBytes();
 
       case INTERVAL_YEAR_MONTH:
@@ -146,6 +148,18 @@ public class YashandbRowConverter extends AbstractJdbcRowConverter {
       default:
         return super.createInternalConverter(type);
     }
+  }
+
+  public static byte[] toArray(Collection<? extends Number> collection) {
+    Object[] boxedArray = collection.toArray();
+    int len = boxedArray.length;
+    byte[] array = new byte[len];
+
+    for (int i = 0; i < len; ++i) {
+      array[i] = ((Number) Preconditions.checkNotNull(boxedArray[i])).byteValue();
+    }
+
+    return array;
   }
 
   @Override

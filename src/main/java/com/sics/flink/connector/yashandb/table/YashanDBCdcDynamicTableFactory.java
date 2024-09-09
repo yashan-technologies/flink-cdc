@@ -56,6 +56,7 @@ import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.YSTRE
 import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.YSTREAM_TXN_LCR_SPILL_THRESHOLD;
 
 import com.sics.flink.connector.yashandb.JdbcExecutionOptions;
+import com.sics.flink.connector.yashandb.constant.Constant;
 import com.sics.flink.connector.yashandb.constant.SinkSemantic;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialectLoader;
@@ -100,7 +101,7 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
     helper.validate();
     validateConfigOptions(config, context.getClassLoader());
     validateDataTypeWithJdbcDialect(
-        context.getPhysicalRowDataType(), config.get(URL), context.getClassLoader());
+        context.getPhysicalRowDataType(), getUrl(config), context.getClassLoader());
     return new YashanDBCdcDynamicTableSource(
         config,
         getJdbcOptions(helper.getOptions(), context.getClassLoader()),
@@ -115,9 +116,20 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
     dialect.validate((RowType) dataType.getLogicalType());
   }
 
+  public static String getUrl(ReadableConfig readableConfig) {
+    return readableConfig
+        .getOptional(URL)
+        .orElse(
+            String.format(
+                Constant.YASHANDB_URL,
+                readableConfig.get(HOSTNAME),
+                readableConfig.get(PORT),
+                readableConfig.get(USERNAME)));
+  }
+
   private InternalJdbcConnectionOptions getJdbcOptions(
       ReadableConfig readableConfig, ClassLoader classLoader) {
-    final String url = readableConfig.get(URL);
+    final String url = getUrl(readableConfig);
     final InternalJdbcConnectionOptions.Builder builder =
         InternalJdbcConnectionOptions.builder()
             .setClassLoader(classLoader)
@@ -267,7 +279,7 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
   }
 
   private void validateConfigOptions(ReadableConfig config, ClassLoader classLoader) {
-    String jdbcUrl = config.get(URL);
+    String jdbcUrl = getUrl(config);
     JdbcDialectLoader.load(jdbcUrl, classLoader);
 
     checkAllOrNone(config, new ConfigOption[] {USERNAME, PASSWORD});

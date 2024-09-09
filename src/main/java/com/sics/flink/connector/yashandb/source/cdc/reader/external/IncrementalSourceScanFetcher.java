@@ -1,5 +1,6 @@
 package com.sics.flink.connector.yashandb.source.cdc.reader.external;
 
+import com.sics.flink.connector.yashandb.source.cdc.concurrent.ThreadFactoryBuilder;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
@@ -14,7 +15,6 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nullable;
-import org.apache.flink.shaded.guava30.com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

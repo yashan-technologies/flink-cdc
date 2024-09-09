@@ -1,6 +1,7 @@
 package com.sics.flink.connector.yashandb.source.cdc.reader.external;
 
 import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.source.cdc.concurrent.ThreadFactoryBuilder;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;

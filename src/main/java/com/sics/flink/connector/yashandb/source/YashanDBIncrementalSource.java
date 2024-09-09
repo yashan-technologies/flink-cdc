@@ -21,6 +21,7 @@ import com.sics.flink.connector.yashandb.utils.YashanDBQueryUtils;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.function.Supplier;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.connector.source.Boundedness;
@@ -110,14 +111,13 @@ public class YashanDBIncrementalSource<T>
   }
 
   private void checkYStreamServerName(YashanDBSourceConfig config) throws SQLException {
-    try (Connection connection = YashanDBQueryUtils.createConnecion(config); ) {
+    try (Connection connection = YashanDBQueryUtils.createConnecion(config);
+        Statement statement = connection.createStatement()) {
       ResultSet resultSet =
-          connection
-              .createStatement()
-              .executeQuery(
-                  String.format(
-                      "select 1 from V_$YSTREAM_SERVER where SERVER_NAME = '%s'",
-                      config.getYstreamServerName()));
+          statement.executeQuery(
+              String.format(
+                  "select 1 from SYS.V_$YSTREAM_SERVER where SERVER_NAME = '%s'",
+                  config.getYstreamServerName()));
       if (resultSet.next()) {
         throw new IllegalArgumentException(
             "YashanDB YStream serverName '"

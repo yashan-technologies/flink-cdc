@@ -53,7 +53,6 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.configuration.ReadableConfig;
-import org.apache.flink.shaded.guava30.com.google.common.util.concurrent.ThreadFactoryBuilder;
 import org.apache.flink.table.api.ValidationException;
 import org.apache.flink.table.connector.ChangelogMode;
 import org.apache.flink.table.connector.Projection;
@@ -91,7 +90,6 @@ public class YashanDBCdcDynamicTableSource
   private final String dialectName;
   private long limit = -1;
   private List<String> resolvedPredicates = new ArrayList<>();
-  private ExecutorService executorService;
   private Serializable[] pushdownParams = new Serializable[0];
   private ReadableConfig config;
 
@@ -133,9 +131,6 @@ public class YashanDBCdcDynamicTableSource
 
   @Override
   public ScanRuntimeProvider getScanRuntimeProvider(ScanContext runtimeProviderContext) {
-    ThreadFactory threadFactory =
-        new ThreadFactoryBuilder().setNameFormat("ystream-snapshot-reader-").build();
-    this.executorService = Executors.newSingleThreadExecutor(threadFactory);
     RowType physicalDataType = (RowType) physicalRowDataType.getLogicalType();
 
     // 1、创建元数据转换器

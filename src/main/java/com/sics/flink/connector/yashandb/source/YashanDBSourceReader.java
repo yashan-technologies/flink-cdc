@@ -259,6 +259,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
   @Override
   public List<SourceSplitBase> snapshotState(long checkpointId) {
+    Position position = incrementalSourceReaderContext.getPosition();
     LOG.debug("snapshot position:{}", incrementalSourceReaderContext.getPosition());
     // unfinished splits
     List<SourceSplitBase> stateSplits = super.snapshotState(checkpointId);
@@ -266,9 +267,9 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
         sourceSplitBase -> {
           if (sourceSplitBase.isStreamSplit()) {
             sourceSplitBase.asStreamSplit().setFirstStart(false);
-            sourceSplitBase
-                .asStreamSplit()
-                .setPosition(incrementalSourceReaderContext.getPosition());
+            if (position != null) {
+              sourceSplitBase.asStreamSplit().setPosition(position);
+            }
             sourceSplitBase
                 .asStreamSplit()
                 .setServerName(incrementalSourceReaderContext.getServerName());
@@ -288,7 +289,9 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
     uncompletedStreamSplits.forEach(
         (s, streamSplit) -> {
-          streamSplit.setPosition(incrementalSourceReaderContext.getPosition());
+          if (position != null) {
+            streamSplit.setPosition(position);
+          }
           streamSplit.setFirstStart(false);
           streamSplit.setServerName(incrementalSourceReaderContext.getServerName());
         });

@@ -35,7 +35,7 @@ public class TestYashanDBSqlCdc {
             + "     'port' = '1688',\n"
             + "     'username' = 'TEST',\n"
             + "     'password' = '123456',\n"
-            + "     'ystream.serverName'='tab013111902294',\n"
+            + "     'ystream.serverName'='tab10131e2918294',\n"
             + "     'schema-name' = 'TEST',\n"
             + "     'table-name' = 'TAB01');");
     //    tableEnvironment.executeSql(

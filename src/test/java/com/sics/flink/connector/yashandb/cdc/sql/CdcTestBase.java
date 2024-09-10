@@ -1,7 +1,7 @@
 package com.sics.flink.connector.yashandb.cdc.sql;
 
-import static com.sics.flink.connector.yashandb.ClearAllYstreamServer.YSTREAM_DROP_SERVER_FORMAT;
-import static com.sics.flink.connector.yashandb.ClearAllYstreamServer.YSTREAM_STOP_SERVER_FORMAT;
+import static com.sics.flink.connector.yashandb.demo.ClearAllYstreamServer.YSTREAM_DROP_SERVER_FORMAT;
+import static com.sics.flink.connector.yashandb.demo.ClearAllYstreamServer.YSTREAM_STOP_SERVER_FORMAT;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.metadata.TableId;
@@ -132,6 +132,31 @@ public abstract class CdcTestBase {
       //      } catch (SQLException e) {
       //      }
     }
+  }
+
+  protected void waitDataSync(TableId targetTable, int dataCount, Thread yashanDBCdcThread)
+      throws Throwable {
+    for (int i = 0; i < LOOP_TIME; i++) {
+      if (throwable != null) {
+        throw throwable;
+      }
+      System.out.println(i);
+      Thread.sleep(3000L);
+      try (ResultSet resultSet =
+          statement.executeQuery("select count(*) from " + targetTable.getTable())) {
+        while (resultSet.next()) {
+          int size = resultSet.getInt(1);
+          if (size >= dataCount) {
+            yashanDBCdcThread.interrupt();
+            return;
+          }
+        }
+      }
+    }
+    if (throwable != null) {
+      throw throwable;
+    }
+    yashanDBCdcThread.interrupt();
   }
 
   protected void assertData(

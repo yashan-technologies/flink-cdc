@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb;
+package com.sics.flink.connector.yashandb.demo;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
 import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;

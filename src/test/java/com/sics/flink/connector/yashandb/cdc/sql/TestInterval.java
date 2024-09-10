@@ -2,6 +2,7 @@ package com.sics.flink.connector.yashandb.cdc.sql;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.utils.DataCheckUtils;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.HashSet;
@@ -19,7 +20,7 @@ class TestInterval extends CdcTestBase {
   private static final String SERVER_NAME = "test-interval";
   private static final String INSERT_DATA_SQL =
       "INSERT INTO " + SOURCE_TAB.getTable() + " values(?,?,?)";
-  private static final Set<String> targetData = new HashSet<>();
+
   private static final String CREATE_SOURCE_SQL =
       "create table "
           + SOURCE_TAB.getTable()
@@ -33,21 +34,7 @@ class TestInterval extends CdcTestBase {
 
   private static final int COLUMN_COUNT = 3;
 
-  private static final String SELECT_TARGET_SQL =
-      "SELECT * from " + TARGET_TAB.getSchema() + "." + TARGET_TAB.getTable();
-
-  static {
-    targetData.add("'0','null','null',");
-    targetData.add("'1','+1000-10','+50 10:30:59.999999',");
-    targetData.add("'2','+1000-10','+50 10:30:59.999999',");
-    targetData.add("'3','+1000-10','+50 10:30:59.999999',");
-    targetData.add("'4','null','null',");
-    targetData.add("'5','+1000-10','+50 10:30:59.999999',");
-    targetData.add("'6','+1000-10','+50 10:30:59.999999',");
-    targetData.add("'7','+1000-10','+50 10:30:59.999999',");
-    targetData.add("'8','+1000-10','+50 10:30:59.999999',");
-    targetData.add("'9','+1000-10','+50 10:30:59.999999',");
-  }
+  private static final int sizeCount = 10;
 
   @BeforeEach
   public void setUp() throws SQLException {
@@ -123,7 +110,8 @@ class TestInterval extends CdcTestBase {
     }
     preparedStatement.executeBatch();
     System.out.println("增量插入完成");
-    assertData(SELECT_TARGET_SQL, COLUMN_COUNT, data, targetData, yashanDBCdcThread);
+    waitDataSync(TARGET_TAB, sizeCount, yashanDBCdcThread);
+    DataCheckUtils.assertData(throwable, SOURCE_TAB, TARGET_TAB, COLUMN_COUNT, statement);
   }
 
   @AfterEach

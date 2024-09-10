@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb;
+package com.sics.flink.connector.yashandb.demo;
 
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.cdc.connectors.mysql.source.MySqlSource;

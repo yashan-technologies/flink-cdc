@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb;
+package com.sics.flink.connector.yashandb.demo;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

@@ -10,11 +10,9 @@ import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
 import com.sics.flink.connector.yashandb.source.cdc.deserialization.JsonYstreamDeserializationSchema;
+import com.sics.flink.connector.yashandb.utils.DataCheckUtils;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.HashSet;
-import java.util.Set;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.api.common.functions.FlatMapFunction;
 import org.apache.flink.shaded.jackson2.com.fasterxml.jackson.databind.JsonNode;
@@ -24,7 +22,6 @@ import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.util.Collector;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -52,8 +49,7 @@ public class TestNumber extends CdcTestBase {
 
   private static final int COLUMN_COUNT = 5;
 
-  private static final String SELECT_TARGET_SQL =
-      "SELECT * from " + TARGET_TAB.getSchema() + "." + TARGET_TAB.getTable();
+  private static final int sizeCount = 9;
 
   @BeforeEach
   public void setUp() throws SQLException {
@@ -161,7 +157,6 @@ public class TestNumber extends CdcTestBase {
     Thread yashanDBCdcThread = createYashanDBCdcThread();
     yashanDBCdcThread.start();
     Thread.sleep(10000L);
-    Set<String> data = new HashSet<>();
     PreparedStatement preparedStatement = connection.prepareStatement(INSERT_DATA_SQL);
     for (int i = 1; i < 10; i++) {
       for (int j = 0; j < COLUMN_COUNT; j++) {
@@ -170,49 +165,8 @@ public class TestNumber extends CdcTestBase {
       preparedStatement.addBatch();
     }
     preparedStatement.executeBatch();
-    int sum;
-    for (int i = 0; i < 10; i++) {
-      Thread.sleep(2000L);
-      ResultSet resultSet = statement.executeQuery("select count(*) from " + TARGET_TAB.getTable());
-      if (resultSet.next()) {
-        sum = resultSet.getInt(1);
-        if (sum >= 9) {
-          break;
-        }
-      }
-    }
-    assertData();
-  }
-
-  protected void assertData() throws Throwable {
-    if (throwable != null) {
-      throw throwable;
-    }
-    Set<String> sourceDataMap = new HashSet<>();
-    try (ResultSet resultSet = statement.executeQuery("select * from " + SOURCE_TAB.getTable())) {
-      while (resultSet.next()) {
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < COLUMN_COUNT; i++) {
-          String string = resultSet.getString(i + 1);
-          builder.append(string).append(",");
-        }
-        sourceDataMap.add(builder.toString());
-      }
-    }
-    int sum = 0;
-    try (ResultSet resultSet = statement.executeQuery("select * from " + TARGET_TAB.getTable())) {
-      while (resultSet.next()) {
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < COLUMN_COUNT; i++) {
-          String string = resultSet.getString(i + 1);
-          builder.append(string).append(",");
-        }
-        sum++;
-        Assertions.assertTrue(
-            sourceDataMap.contains(builder.toString()), "not contain key :" + builder.toString());
-      }
-    }
-    Assertions.assertEquals(sourceDataMap.size(), sum);
+    waitDataSync(TARGET_TAB, sizeCount, yashanDBCdcThread);
+    DataCheckUtils.assertData(throwable, SOURCE_TAB, TARGET_TAB, COLUMN_COUNT, statement);
   }
 
   @AfterEach

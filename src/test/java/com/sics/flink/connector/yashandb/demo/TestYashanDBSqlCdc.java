@@ -1,4 +1,4 @@
-package com.sics.flink.connector.yashandb;
+package com.sics.flink.connector.yashandb.demo;
 
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.table.api.EnvironmentSettings;

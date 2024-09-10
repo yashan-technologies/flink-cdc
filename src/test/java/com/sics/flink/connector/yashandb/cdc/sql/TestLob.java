@@ -2,6 +2,7 @@ package com.sics.flink.connector.yashandb.cdc.sql;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.utils.DataCheckUtils;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.HashSet;
@@ -18,7 +19,7 @@ class TestLob extends CdcTestBase {
   private static final String SERVER_NAME = "test-lob";
   private static final String INSERT_DATA_SQL =
       "INSERT INTO " + SOURCE_TAB.getTable() + " values(?,?,?,?)";
-  private static final Set<String> targetData = new HashSet<>();
+
   private static final String CREATE_SOURCE_SQL =
       "create table "
           + SOURCE_TAB.getTable()
@@ -32,20 +33,7 @@ class TestLob extends CdcTestBase {
 
   private static final int COLUMN_COUNT = 4;
 
-  private static final String SELECT_TARGET_SQL =
-      "SELECT * from " + TARGET_TAB.getSchema() + "." + TARGET_TAB.getTable();
-
-  static {
-    targetData.add("'0','null','null','null',");
-    targetData.add("'1','0123','clob','nclob',");
-    targetData.add("'2','45','45','nclob',");
-    targetData.add("'3','0123','clob','45',");
-    targetData.add("'4','null','null','null',");
-    targetData.add("'5','0123','clob','nclob',");
-    targetData.add("'6','0123','clob','nclob',");
-    targetData.add("'7','0123','clob','nclob',");
-    targetData.add("'9','0123','clob','nclob',");
-  }
+  private static final int sizeCount = 11;
 
   @BeforeEach
   public void setUp() throws SQLException {
@@ -130,8 +118,10 @@ class TestLob extends CdcTestBase {
     statement.execute("update " + SOURCE_TAB.getTable() + " set ID02 = '45' where ID = 2");
     statement.execute("update " + SOURCE_TAB.getTable() + " set ID03 = '45' where ID = 3");
     statement.execute("delete from " + SOURCE_TAB.getTable() + " where ID = 8");
+    statement.execute("insert into " + SOURCE_TAB.getTable() + " values(10,'2','43','yuy')");
     System.out.println("增量插入完成");
-    assertData(SELECT_TARGET_SQL, COLUMN_COUNT, data, targetData, yashanDBCdcThread);
+    waitDataSync(TARGET_TAB, sizeCount, yashanDBCdcThread);
+    DataCheckUtils.assertData(throwable, SOURCE_TAB, TARGET_TAB, COLUMN_COUNT, statement);
   }
 
   @AfterEach

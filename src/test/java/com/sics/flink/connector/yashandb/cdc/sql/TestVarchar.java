@@ -2,6 +2,7 @@ package com.sics.flink.connector.yashandb.cdc.sql;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.utils.DataCheckUtils;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.HashSet;
@@ -19,7 +20,6 @@ class TestVarchar extends CdcTestBase {
   private static final String serverName = "test-char5";
   private static final String INSERT_DATA_SQL =
       "INSERT INTO " + SOURCE_TAB.getTable() + " values(?,?,?,?,?)";
-  private static final Set<String> targetData = new HashSet<>();
   private static final String CREATE_SOURCE_SQL =
       "create table "
           + SOURCE_TAB.getTable()
@@ -35,21 +35,7 @@ class TestVarchar extends CdcTestBase {
 
   private static final int COLUMN_COUNT = 5;
 
-  private static final String SELECT_TARGET_SQL =
-      "SELECT * from " + TARGET_TAB.getSchema() + "." + TARGET_TAB.getTable();
-
-  static {
-    targetData.add("'0','0                   ','0','0                   ','0',");
-    targetData.add("'1','1                   ','1','1                   ','1',");
-    targetData.add("'2','2                   ','2','2                   ','2',");
-    targetData.add("'3','3                   ','3','3                   ','3',");
-    targetData.add("'4','4                   ','4','4                   ','4',");
-    targetData.add("'5','5                   ','5','5                   ','5',");
-    targetData.add("'6','6                   ','6','6                   ','6',");
-    targetData.add("'7','7                   ','7','7                   ','7',");
-    targetData.add("'8','8                   ','8','8                   ','8',");
-    targetData.add("'9','9                   ','9','9                   ','9',");
-  }
+  private static final int sizeCount = 10;
 
   @BeforeEach
   public void setUp() throws SQLException {
@@ -119,7 +105,8 @@ class TestVarchar extends CdcTestBase {
     }
     preparedStatement.executeBatch();
 
-    assertData(SELECT_TARGET_SQL, COLUMN_COUNT, data, targetData, yashanDBCdcThread);
+    waitDataSync(TARGET_TAB, sizeCount, yashanDBCdcThread);
+    DataCheckUtils.assertData(throwable, SOURCE_TAB, TARGET_TAB, COLUMN_COUNT, statement);
   }
 
   @AfterEach

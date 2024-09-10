@@ -2,11 +2,10 @@ package com.sics.flink.connector.yashandb.cdc.sql;
 
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.utils.DataCheckUtils;
 import com.yashandb.jdbc.YasTypes;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.HashSet;
-import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,7 +19,7 @@ class TestBoolean extends CdcTestBase {
   private static final String SERVER_NAME = "test-boolean5";
   private static final String INSERT_DATA_SQL =
       "INSERT INTO " + SOURCE_TAB.getTable() + " values(?,?)";
-  private static final Set<String> targetData = new HashSet<>();
+
   private static final String CREATE_SOURCE_SQL =
       "create table " + SOURCE_TAB.getTable() + "(ID INT primary key,ID01 BOOLEAN)";
   private static final String ALTER_TABLE_SQL =
@@ -30,21 +29,7 @@ class TestBoolean extends CdcTestBase {
 
   private static final int COLUMN_COUNT = 2;
 
-  private static final String SELECT_TARGET_SQL =
-      "SELECT * from " + TARGET_TAB.getSchema() + "." + TARGET_TAB.getTable();
-
-  static {
-    targetData.add("'0','null',");
-    targetData.add("'1','false',");
-    targetData.add("'2','true',");
-    targetData.add("'3','false',");
-    targetData.add("'4','null',");
-    targetData.add("'5','false',");
-    targetData.add("'6','true',");
-    targetData.add("'7','false',");
-    targetData.add("'8','true',");
-    targetData.add("'9','false',");
-  }
+  private static final int sizeCount = 10;
 
   @BeforeEach
   public void setUp() throws SQLException {
@@ -107,7 +92,6 @@ class TestBoolean extends CdcTestBase {
     Thread yashanDBCdcThread = createYashanDBCdcThread();
     yashanDBCdcThread.start();
     Thread.sleep(10000L);
-    Set<String> data = new HashSet<>();
     PreparedStatement preparedStatement = connection.prepareStatement(INSERT_DATA_SQL);
     for (int i = 4; i < 10; i++) {
       preparedStatement.setString(1, String.valueOf(i));
@@ -122,7 +106,8 @@ class TestBoolean extends CdcTestBase {
     }
     preparedStatement.executeBatch();
     System.out.println("增量插入完成");
-    assertData(SELECT_TARGET_SQL, COLUMN_COUNT, data, targetData, yashanDBCdcThread);
+    waitDataSync(TARGET_TAB, sizeCount, yashanDBCdcThread);
+    DataCheckUtils.assertData(throwable, SOURCE_TAB, TARGET_TAB, COLUMN_COUNT, statement);
   }
 
   @AfterEach

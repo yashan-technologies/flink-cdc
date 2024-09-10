@@ -3,6 +3,7 @@ package com.sics.flink.connector.yashandb.cdc.sql.bigdata;
 import com.sics.flink.connector.yashandb.cdc.sql.CdcTestBase;
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.utils.DataCheckUtils;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -34,6 +35,10 @@ class BigDataTest extends CdcTestBase {
           + TARGET_TAB.getTable()
           + "(ID INT primary key,ID01 CHAR(20),ID02 VARCHAR(20),"
           + "ID03 NCHAR(20),ID04 NVARCHAR(20))";
+
+  private static final int COLUMN_COUNT = 5;
+
+  private static final int sizeCount = 2000000;
 
   @BeforeEach
   public void setUp() throws SQLException {
@@ -134,7 +139,8 @@ class BigDataTest extends CdcTestBase {
     Thread.sleep(10000L);
 
     incrementData();
-    assertData();
+    waitDataSync(TARGET_TAB, sizeCount, yashanDBCdcThread);
+    DataCheckUtils.assertData(throwable, SOURCE_TAB, TARGET_TAB, COLUMN_COUNT, statement);
   }
 
   private void incrementData() throws SQLException {
@@ -152,6 +158,32 @@ class BigDataTest extends CdcTestBase {
     }
     preparedStatement.executeBatch();
     preparedStatement.close();
+  }
+
+  @Override
+  protected void waitDataSync(TableId targetTable, int dataCount, Thread yashanDBCdcThread)
+      throws Throwable {
+    for (int i = 0; i < 40; i++) {
+      if (throwable != null) {
+        throw throwable;
+      }
+      System.out.println(i);
+      Thread.sleep(3000L);
+      try (ResultSet resultSet =
+          statement.executeQuery("select count(*) from " + targetTable.getTable())) {
+        while (resultSet.next()) {
+          int size = resultSet.getInt(1);
+          if (size >= dataCount) {
+            yashanDBCdcThread.interrupt();
+            return;
+          }
+        }
+      }
+    }
+    if (throwable != null) {
+      throw throwable;
+    }
+    yashanDBCdcThread.interrupt();
   }
 
   protected void assertData() throws Throwable {

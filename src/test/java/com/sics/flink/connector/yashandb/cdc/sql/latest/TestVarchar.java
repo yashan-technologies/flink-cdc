@@ -3,6 +3,7 @@ package com.sics.flink.connector.yashandb.cdc.sql.latest;
 import com.sics.flink.connector.yashandb.cdc.sql.CdcTestBase;
 import com.sics.flink.connector.yashandb.config.Configuration;
 import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.utils.DataCheckUtils;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.HashSet;
@@ -35,8 +36,7 @@ class TestVarchar extends CdcTestBase {
 
   private static final int COLUMN_COUNT = 5;
 
-  private static final String SELECT_TARGET_SQL =
-      "SELECT * from " + TARGET_TAB.getSchema() + "." + TARGET_TAB.getTable();
+  private static final int sizeCount = 11;
 
   static {
     targetData.add("'1','1                   ','1','1                   ','1',");
@@ -145,7 +145,12 @@ class TestVarchar extends CdcTestBase {
     statement.execute("update " + SOURCE_TAB.getTable() + " set ID02 = 'iddhh' where ID = 5");
     statement.execute("update " + SOURCE_TAB.getTable() + " set ID = 11 where ID = 3");
     statement.execute("delete from " + SOURCE_TAB.getTable() + " where ID = 8");
-    assertData(SELECT_TARGET_SQL, COLUMN_COUNT, data, targetData, yashanDBCdcThread);
+    statement.execute(
+        "insert into " + SOURCE_TAB.getTable() + " values(15,'uiu','ioio','大家四十','dshj')");
+    statement.execute(
+        "insert into " + SOURCE_TAB.getTable() + " values(16,'uiu','ioio','大家四十','dshj')");
+    waitDataSync(TARGET_TAB, sizeCount, yashanDBCdcThread);
+    DataCheckUtils.assertData(throwable, SOURCE_TAB, TARGET_TAB, COLUMN_COUNT, statement);
   }
 
   @AfterEach

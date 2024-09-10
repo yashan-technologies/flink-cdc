@@ -17,7 +17,7 @@ public class TestLob extends CdbBaseTest {
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
-    if (Configuration.skipOracleTest){
+    if (Configuration.skipOracleTest) {
       return;
     }
     Class.forName("com.yashandb.jdbc.Driver");
@@ -49,7 +49,7 @@ public class TestLob extends CdbBaseTest {
   @Disabled("oracle-cdc的lob有bug")
   @Test
   public void test() throws Exception {
-    if (Configuration.skipOracleTest){
+    if (Configuration.skipOracleTest) {
       return;
     }
     thread.start();

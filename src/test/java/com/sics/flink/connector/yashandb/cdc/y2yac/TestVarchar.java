@@ -1,0 +1,117 @@
+package com.sics.flink.connector.yashandb.cdc.y2yac;
+
+import com.sics.flink.connector.yashandb.config.Configuration;
+import com.sics.flink.connector.yashandb.metadata.TableId;
+import com.sics.flink.connector.yashandb.utils.DataCheckUtils;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.util.HashSet;
+import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** 测试yashandb-cdc数值类型：CHAR, VARCHAR, NCHAR, NVARCHAR. */
+class TestVarchar extends CdcTestBase {
+  private static final TableId SOURCE_TAB =
+      new TableId(Configuration.yashandbUsername, "VARCHAR_TAB");
+  private static final TableId TARGET_TAB =
+      new TableId(Configuration.yashandbUsername, "VARCHAR_TAB_SINK");
+  private static final String serverName = "test-char5";
+  private static final String INSERT_DATA_SQL =
+      "INSERT INTO " + SOURCE_TAB.getTable() + " values(?,?,?,?,?)";
+  private static final String CREATE_SOURCE_SQL =
+      "create table "
+          + SOURCE_TAB.getTable()
+          + "(ID INT primary key,ID01 CHAR(20),ID02 VARCHAR(20),"
+          + "ID03 NCHAR(20),ID04 NVARCHAR(20))";
+  private static final String ALTER_TABLE_SQL =
+      "ALTER TABLE " + SOURCE_TAB.getTable() + " ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS";
+  private static final String CREATE_TARGET_SQL =
+      "create table "
+          + TARGET_TAB.getTable()
+          + "(ID INT primary key,ID01 CHAR(20),ID02 VARCHAR(20),"
+          + "ID03 NCHAR(20),ID04 NVARCHAR(20))";
+
+  private static final int COLUMN_COUNT = 5;
+
+  private static final int sizeCount = 10;
+
+  @BeforeEach
+  public void setUp() throws SQLException {
+    init();
+    try {
+      this.sourceStatement.execute(CREATE_SOURCE_SQL);
+    } catch (SQLException e) {
+      this.sourceStatement.execute("drop table " + SOURCE_TAB.getTable());
+      this.sourceStatement.execute(CREATE_SOURCE_SQL);
+    }
+    PreparedStatement preparedStatement = sourceConnection.prepareStatement(INSERT_DATA_SQL);
+    for (int i = 0; i < 4; i++) {
+      for (int j = 0; j < COLUMN_COUNT; j++) {
+        preparedStatement.setString(j + 1, String.valueOf(i));
+      }
+      preparedStatement.addBatch();
+    }
+    preparedStatement.executeBatch();
+    sourceStatement.execute(ALTER_TABLE_SQL);
+
+    try {
+      targetStatement.execute(CREATE_TARGET_SQL);
+    } catch (SQLException e) {
+      this.targetStatement.execute("drop table " + TARGET_TAB.getTable());
+      targetStatement.execute(CREATE_TARGET_SQL);
+    }
+  }
+
+  protected Thread createYashanDBCdcThread() {
+    return super.createYashanDBCdcThread(
+        createYashandbCdcSql(
+            "create table Y_TEST5(\n"
+                + "\tID INT ,\n"
+                + "\tID01 STRING,"
+                + "ID02 STRING,"
+                + "ID03 STRING,"
+                + "ID04 STRING,"
+                + "PRIMARY KEY(ID) NOT ENFORCED\n"
+                + ")",
+            serverName,
+            SOURCE_TAB),
+        createYashandbTargetSql(
+            "create table Y_TEST6(\n"
+                + "\tID INT ,\n"
+                + "\tID01 STRING,"
+                + "ID02 STRING,"
+                + "ID03 STRING,"
+                + "ID04 STRING,"
+                + "PRIMARY KEY(ID) NOT ENFORCED\n"
+                + ")",
+            TARGET_TAB),
+        "insert into Y_TEST6 select * from Y_TEST5");
+  }
+
+  @Test
+  void test() throws Throwable {
+    Thread yashanDBCdcThread = createYashanDBCdcThread();
+    yashanDBCdcThread.start();
+    Thread.sleep(10000L);
+    Set<String> data = new HashSet<>();
+    PreparedStatement preparedStatement = sourceConnection.prepareStatement(INSERT_DATA_SQL);
+    for (int i = 4; i < 10; i++) {
+      for (int j = 0; j < COLUMN_COUNT; j++) {
+        preparedStatement.setString(j + 1, String.valueOf(i));
+      }
+      preparedStatement.addBatch();
+    }
+    preparedStatement.executeBatch();
+
+    waitDataSync(TARGET_TAB, sizeCount, yashanDBCdcThread);
+    DataCheckUtils.assertData(
+        throwable, SOURCE_TAB, TARGET_TAB, COLUMN_COUNT, sourceStatement, targetStatement);
+  }
+
+  @AfterEach
+  public void tearDown() throws SQLException {
+    super.close(SOURCE_TAB, TARGET_TAB, serverName);
+  }
+}

@@ -9,6 +9,12 @@ public class Configuration {
   public static final String yashandbHostname;
   public static final String yashandbPort;
 
+  public static final String yashandbYacUrl;
+  public static final String yashandbYacUsername;
+  public static final String yashandbYacPassword;
+  public static final String yashandbYacHostname;
+  public static final String yashandbYacPort;
+
   public static final String oracleHostName;
   public static final String oracleUserName;
   public static final String oraclePort;
@@ -38,6 +44,12 @@ public class Configuration {
     yashandbUrl = application.getString("yashandb.url");
     yashandbHostname = application.getString("yashandb.hostname");
     yashandbPort = application.getString("yashandb.port");
+
+    yashandbYacUsername = application.getString("yashandb.yac.username");
+    yashandbYacPassword = application.getString("yashandb.yac.password");
+    yashandbYacUrl = application.getString("yashandb.yac.url");
+    yashandbYacHostname = application.getString("yashandb.yac.hostname");
+    yashandbYacPort = application.getString("yashandb.yac.port");
 
     oracleHostName = application.getString("oracle.hostname");
     oraclePort = application.getString("oracle.port");

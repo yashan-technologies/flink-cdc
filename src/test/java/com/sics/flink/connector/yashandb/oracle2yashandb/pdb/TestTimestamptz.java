@@ -17,7 +17,7 @@ public class TestTimestamptz extends PdbBaseTest {
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
-    if (Configuration.skipOracleTest){
+    if (Configuration.skipOracleTest) {
       return;
     }
     Class.forName("com.yashandb.jdbc.Driver");
@@ -47,7 +47,7 @@ public class TestTimestamptz extends PdbBaseTest {
 
   @Test
   public void test() throws Exception {
-    if (Configuration.skipOracleTest){
+    if (Configuration.skipOracleTest) {
       return;
     }
     thread.start();

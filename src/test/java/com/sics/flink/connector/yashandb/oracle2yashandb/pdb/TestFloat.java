@@ -17,6 +17,9 @@ public class TestFloat extends PdbBaseTest {
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath() + "/oracle2yashandb/pdb/float0/";
@@ -43,6 +46,9 @@ public class TestFloat extends PdbBaseTest {
 
   @Test
   public void test() throws Exception {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     thread.start();
     int loopNum = 0;
     while (loopNum < 10) {

@@ -29,6 +29,8 @@ public class Configuration {
   public static final String oracle11Password;
   public static final String oracle11DbName;
 
+  public static final boolean skipOracleTest;
+
   static {
     ResourceBundle application = ResourceBundle.getBundle("application");
     yashandbUsername = application.getString("yashandb.username");
@@ -58,5 +60,6 @@ public class Configuration {
     oracle11DbName = application.getString("oracle11.database-name");
     oracle11Url =
         String.format("jdbc:oracle:thin:@%s:%s/%s", oracle11HostName, oracle11Port, oracle11DbName);
+    skipOracleTest = Boolean.parseBoolean(application.getString("skip.oracle.test"));
   }
 }

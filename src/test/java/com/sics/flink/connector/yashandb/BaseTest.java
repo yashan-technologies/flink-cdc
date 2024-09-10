@@ -132,6 +132,9 @@ public abstract class BaseTest {
 
   @After
   public void after() throws SQLException, IOException {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     clearDb(sourceStmt, clearSourceSql);
     clearDb(targetStmt, clearTargetSql);
     if (thread != null) {

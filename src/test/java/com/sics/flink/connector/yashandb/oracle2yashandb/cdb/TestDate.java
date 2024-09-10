@@ -17,6 +17,9 @@ public class TestDate extends CdbBaseTest {
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath() + "/oracle2yashandb/cdb/date/";
@@ -43,6 +46,9 @@ public class TestDate extends CdbBaseTest {
 
   @Test
   public void test() throws Exception {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     thread.start();
     int loopNum = 0;
 

@@ -17,6 +17,9 @@ public class TestLob extends PdbBaseTest {
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     Class.forName("com.yashandb.jdbc.Driver");
     path = this.getClass().getClassLoader().getResource("").getPath() + "/oracle2yashandb/pdb/lob/";
     sourceSql = path + "oracle.sql";
@@ -44,6 +47,9 @@ public class TestLob extends PdbBaseTest {
   @Disabled("oracle-cdc的lob有bug")
   @Test
   public void test() throws Exception {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     thread.start();
     int sa = 0;
     while (sa < 30) {

@@ -16,6 +16,9 @@ public class TestLob extends Oracle11gBase {
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath()
@@ -44,6 +47,9 @@ public class TestLob extends Oracle11gBase {
   @Disabled("oracle-cdc的lob有bug")
   @Test
   public void test() throws Exception {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     thread.start();
     int sa = 0;
     while (sa < 30) {

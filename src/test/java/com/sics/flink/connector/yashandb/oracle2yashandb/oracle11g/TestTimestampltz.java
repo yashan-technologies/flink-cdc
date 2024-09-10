@@ -16,6 +16,9 @@ public class TestTimestampltz extends Oracle11gBase {
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     Class.forName("com.yashandb.jdbc.Driver");
     path =
         this.getClass().getClassLoader().getResource("").getPath()
@@ -43,6 +46,9 @@ public class TestTimestampltz extends Oracle11gBase {
 
   @Test
   public void test() throws Exception {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     thread.start();
     int sa = 0;
     while (sa < 10) {

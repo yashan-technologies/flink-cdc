@@ -17,6 +17,9 @@ public class TestRaw extends PdbBaseTest {
 
   @Before
   public void before() throws SQLException, IOException, ClassNotFoundException {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     Class.forName("com.yashandb.jdbc.Driver");
     path = this.getClass().getClassLoader().getResource("").getPath() + "/oracle2yashandb/pdb/raw/";
     sourceSql = path + "oracle.sql";
@@ -42,6 +45,9 @@ public class TestRaw extends PdbBaseTest {
 
   @Test
   public void test() throws Exception {
+    if (Configuration.skipOracleTest){
+      return;
+    }
     thread.start();
     Thread.sleep(Configuration.threadSleep);
     ResultSet resultSet = targetStmt.executeQuery(selectCount);

@@ -22,7 +22,7 @@ git clone https://git.yasdb.com/cod-noah/yas-flink-connector.git
 cd flink-connector-YashanDB
 mvn clean package -DskipTests
 ```
-
+生成的jar可以在相应模块的target目录中找到。
 
 ## LICENSE
 

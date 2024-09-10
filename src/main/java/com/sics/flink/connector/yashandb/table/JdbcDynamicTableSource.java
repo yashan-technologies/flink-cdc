@@ -61,7 +61,6 @@ import org.slf4j.LoggerFactory;
 @Internal
 public class JdbcDynamicTableSource
     implements ScanTableSource,
-        SupportsReadingMetadata,
         LookupTableSource,
         SupportsProjectionPushDown,
         SupportsLimitPushDown,
@@ -289,12 +288,4 @@ public class JdbcDynamicTableSource
     }
     return allPushdownParams;
   }
-
-  @Override
-  public Map<String, DataType> listReadableMetadata() {
-    return null;
-  }
-
-  @Override
-  public void applyReadableMetadata(List<String> metadataKeys, DataType producedDataType) {}
 }

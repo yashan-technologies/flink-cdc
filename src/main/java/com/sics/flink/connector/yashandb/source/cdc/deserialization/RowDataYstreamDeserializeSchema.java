@@ -35,8 +35,6 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
   @Override
   public void deserialize(SourceRecord record, Collector<RowData> out) throws Exception {
     switch (record.getOp()) {
-      case DDL:
-        throw new UnsupportedOperationException("No support DDL");
       case DML_I:
         GenericRowData rowData = extractAfterRow(record);
         rowData.setRowKind(RowKind.INSERT);
@@ -56,6 +54,7 @@ public class RowDataYstreamDeserializeSchema implements YstreamDeserializationSc
         out.collect(delete);
         break;
       case CHUNK:
+      case DDL:
       default:
         LOG.info("other record, skip :{}", record.getOp());
     }

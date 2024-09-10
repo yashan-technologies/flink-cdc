@@ -10,7 +10,20 @@ public class TestYashanDBSqlCdc {
     EnvironmentSettings settings = EnvironmentSettings.inStreamingMode().newInstance().build();
     env.enableCheckpointing(3000);
     StreamTableEnvironment tableEnvironment = StreamTableEnvironment.create(env, settings);
-
+    //    tableEnvironment.executeSql(
+    //        "CREATE TABLE TARGET_TAB01 (\n"
+    //            + "     ID INT NOT NULL,\n"
+    //            + "     STR STRING,\n"
+    //            + "     PRIMARY KEY(ID) NOT ENFORCED\n"
+    //            + "     ) WITH (\n"
+    //            + "     'connector' = 'yashandb',\n"
+    //            + "\t  'url' = 'jdbc:yasdb://192.168.8.205:1688/SYS',\n"
+    //            + "     'hostname' = '192.168.8.205',\n"
+    //            + "     'port' = '1688',\n"
+    //            + "     'username' = 'TEST2',\n"
+    //            + "     'password' = '123456',\n"
+    //            + "     'schema-name' = 'TEST2',\n"
+    //            + "     'table-name' = 'TAB01');\n");
     tableEnvironment.executeSql(
         "CREATE TABLE SOURCE_TAB01 (\n"
             + "     ID INT NOT NULL,\n"
@@ -22,7 +35,7 @@ public class TestYashanDBSqlCdc {
             + "     'port' = '1688',\n"
             + "     'username' = 'TEST',\n"
             + "     'password' = '123456',\n"
-            + "     'ystream.serverName'='tab01',\n"
+            + "     'ystream.serverName'='tab013111902294',\n"
             + "     'schema-name' = 'TEST',\n"
             + "     'table-name' = 'TAB01');");
     //    tableEnvironment.executeSql(
@@ -40,7 +53,7 @@ public class TestYashanDBSqlCdc {
     //            + "\t'table-name'='TAB3'\n"
     //            + "  );\n"
     //            + "  ");
-    tableEnvironment.sqlQuery("select * from SOURCE_TAB01 ").execute().print();
+    tableEnvironment.executeSql("select * from SOURCE_TAB01 ").print();
     //    tableEnvironment.executeSql("select * from Y_TEST5 ").print();
     try {
       env.execute();

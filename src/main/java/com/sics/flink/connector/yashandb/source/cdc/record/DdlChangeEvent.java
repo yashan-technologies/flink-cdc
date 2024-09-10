@@ -3,7 +3,6 @@ package com.sics.flink.connector.yashandb.source.cdc.record;
 import com.sics.ystream.metadata.TableId;
 import com.sics.ystream.result.DdlType;
 import com.sics.ystream.result.ObjectType;
-import com.sics.ystream.result.SystemChangeNumber;
 import com.sics.ystream.result.YstreamMetadata;
 
 public class DdlChangeEvent implements ChangeEvent {
@@ -14,7 +13,7 @@ public class DdlChangeEvent implements ChangeEvent {
   private final DdlType ddlType;
   private final ObjectType objectType;
   private final long ssn;
-  private final SystemChangeNumber currentScn;
+  private final long currentScn;
   private final String ddlText;
   private final YstreamMetadata ystreamMetadata;
 
@@ -26,7 +25,7 @@ public class DdlChangeEvent implements ChangeEvent {
       DdlType ddlType,
       ObjectType objectType,
       long ssn,
-      SystemChangeNumber currentScn,
+      long currentScn,
       String ddlText,
       YstreamMetadata ystreamMetadata) {
     this.tableId = tableId;
@@ -69,7 +68,7 @@ public class DdlChangeEvent implements ChangeEvent {
     return ssn;
   }
 
-  public SystemChangeNumber getCurrentScn() {
+  public long getCurrentScn() {
     return currentScn;
   }
 

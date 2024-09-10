@@ -6,6 +6,7 @@ import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.metadata.TableSchema;
 import com.sics.flink.connector.yashandb.source.cdc.reader.JdbcSourceFetchTaskContext;
 import com.sics.flink.connector.yashandb.source.cdc.record.ChangeEvent;
+import com.sics.flink.connector.yashandb.source.cdc.record.DdlChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.DmlChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.MetadataChangeEvent;
 import com.sics.flink.connector.yashandb.source.cdc.record.Operation;
@@ -26,6 +27,7 @@ import com.sics.ystream.result.LcrType;
 import com.sics.ystream.result.Position;
 import com.sics.ystream.result.YstreamChunk;
 import com.sics.ystream.result.YstreamColumn;
+import com.sics.ystream.result.YstreamDdl;
 import com.sics.ystream.result.YstreamDml;
 import com.sics.ystream.result.YstreamLcrInterface;
 import com.sics.ystream.result.YstreamMetadata;
@@ -42,6 +44,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -121,7 +124,6 @@ public class YstreamReadTask implements ReadTask {
 
       this.context = context;
       YashanDBStreamSplit streamSplit = context.getStreamSplit();
-      currentPosition = context.getStreamSplit().getPosition();
       // 如果是首次启动
       if (streamSplit.isFirstStart()) {
         this.serverName = sourceConfig.getYstreamServerName();
@@ -202,6 +204,8 @@ public class YstreamReadTask implements ReadTask {
       throw new RuntimeException("yastream client open error: " + e);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
+    } catch (Exception e) {
+      throw e;
     }
   }
 
@@ -262,8 +266,44 @@ public class YstreamReadTask implements ReadTask {
         }
         break;
       case YSTREAM_DDL:
+        if (ystreamLcr instanceof YstreamDdl) {
+          handleYstreamDdl((YstreamDdl) ystreamLcr, ystreamRecord);
+        } else {
+          throw new FlinkException(
+              "not support lcrType: "
+                  + lcrType
+                  + ", but class is "
+                  + ystreamLcr.getClass().getName());
+        }
+        break;
+      default:
         throw new FlinkException("not support lcrType: " + lcrType);
     }
+  }
+
+  private void handleYstreamDdl(YstreamDdl ddl, YstreamRecord record) throws InterruptedException {
+    DdlChangeEvent ddlChangeEvent =
+        new DdlChangeEvent(
+            ddl.getTableId(),
+            ddl.getOldTableId(),
+            ddl.isRecover(),
+            ddl.getTransactionId(),
+            ddl.getDdlType(),
+            ddl.getObjectType(),
+            ddl.getSsn(),
+            ddl.getCurrentScn().getScn(),
+            ddl.getDdlText(),
+            ddl.getYstreamMetadata());
+    TableId tableId = new TableId(ddl.getTableId().getSchema(), ddl.getTableId().getTable());
+    SourceRecord sourceRecord =
+        new SourceRecord(
+            tableId,
+            TableSchema.of(tableId, record.getTableMetadata()),
+            ddlChangeEvent.getOp(),
+            ddl.getPosition(),
+            ddlChangeEvent);
+    this.context.getQueue().put(new SourceRecords(Collections.singletonList(sourceRecord)));
+    currentPosition = ddl.getPosition();
   }
 
   private void handleYstreamChunk(YstreamChunk chunk, YstreamRecord record)

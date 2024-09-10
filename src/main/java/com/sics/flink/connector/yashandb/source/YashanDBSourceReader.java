@@ -259,7 +259,7 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
   @Override
   public List<SourceSplitBase> snapshotState(long checkpointId) {
-    LOG.info("snapshot position:{}", incrementalSourceReaderContext.getPosition());
+    LOG.debug("snapshot position:{}", incrementalSourceReaderContext.getPosition());
     // unfinished splits
     List<SourceSplitBase> stateSplits = super.snapshotState(checkpointId);
     stateSplits.forEach(

@@ -1,13 +1,15 @@
 ## YashanDB CDC Connector
 
-The YashanDB CDC connector allows for reading snapshot data and incremental data from YashanDB database. This document describes how to setup the YashanDB CDC connector to run SQL queries against YashanDB databases.
+YashanDB CDC连接器允许从YashanDB数据库读取快照数据和增量数据。本文档描述了如何设置YashanDB数据库，YashanDB CDC连接器，以对YashanDB数据库进行捕获变更事件。
 
-## 版本说明
+## 版本兼容
 
-- jdk version：jdk11以及以上
-- flink version：1.15
-- yashandb jdbc version: none
-- yashandb version: none
+| Connector Version | Flink Version       | YashanDB Version                   | YashanDB Jdbc Version                    | Java Version  |
+| ----------------- | ------------------- | ---------------------------------- | ---------------------------------------- | ------------- |
+| 1.1.0             | 1.15                | 支持YashanDB YStream的YashanDB版本 | 支持YashanDB YStream的YashanDB Jdbc 版本 | jdk11以及以上 |
+| 1.2.0             | 1.16,1.17,1.18,1.19 | 支持YashanDB YStream的YashanDB版本 | 支持YashanDB YStream的YashanDB Jdbc 版本 | jdk11以及以上 |
+
+
 
 ## 依赖说明
 
@@ -17,7 +19,9 @@ The YashanDB CDC connector allows for reading snapshot data and incremental data
 - Ystream-vxx.xx.xx.jar
 - yashandb-jdbc.jar
 
-下载以上三个jar包，将其放在 `<FLINK_HOME>/lib/`.
+下载以上三个jar包，将其放在 `<FLINK_HOME>/lib/`. 
+
+> Flink 安装部署教程参考：[First steps | Apache Flink](https://nightlies.apache.org/flink/flink-docs-release-1.20/docs/try-flink/local_installation/#first-steps)
 
 ## 设置YashanDB
 
@@ -130,6 +134,7 @@ Flink SQL> SELECT * FROM products;
 - 带lob数据类型的无主键表：受限于Ystream，无主键表的update dml和delete dml 的lob值会丢失。
 - 不支持增量DDL。
 - 如果使用flink stream api , 不支持一个任务一万张表以上。
+- 受限于Ystream的服务限制32个，flink的任务只能同时运行32个。
 
 ## 特性
 
@@ -220,3 +225,22 @@ public class TestYashanDBCdc {
 | ROWID                  | STRING         |
 | UROWID                 | bytes          |
 
+## 常见问题
+
+### Q1: 为啥运行yashandb-cdc需要YStream依赖？
+
+yashandb-cdc内部使用了YashanDB的YStream来捕获增量数据信息，yashandb-cdc依赖包不包含YStream依赖，需要用户自行手动拉取YStream依赖放入flink的lib目录下。
+
+### Q2: 为啥运行yashandb-cdc报错”YashanDB YStream serverName 'server'  has existed in database,  Please enter a non-existent option 'ystream.serverName' in V_$YSTREAM_SERVER.“？
+
+yashandb-cdc会根据用户填写的选项”ystream.serverName“，首次启动时会自动创建YashanDB数据库的Ystream服务，如果数据库中已经存在该YStream服务，会导致任务创建失败，请更换独一无二的”ystream.serverName“。如果使用savepoint启动，yashandb-cdc会复用上次创建的YStream服务重新从上一个数据点位拉取任务。如果用户重新开启新的cdc任务，用户需要重新换新的唯一的”ystream.serverName“。请用户保证每个任务有自己独一无二的”ystream.serverName“，并且任务已经不再使用了，请自行在数据库中删除相应的YStream服务，删除语句参考如下：
+
+```sql
+EXEC DBMS_YSTREAM_ADM.STOP('ystream_server');
+
+EXEC DBMS_YSTREAM_ADM.DROP('ystream_server');
+```
+
+### Q3: 为啥运行yashandb-cdc报错”The number of YStream server in the database has reached 32, and YashanDB's YStream server supports a maximum of 32. Please manually execute 'EXEC DBMS_YSTREAM_ADM.DROP('ystream_server')' to delete the YStream server in' select * from V_$YSTREAM_SERVER'“？
+
+YashanDB数据库中的YStream服务过多了，请执行”select * from V_$YSTREAM_SERVER“查看存在的YStream服务，将未使用的YStream server 手动删除掉。

@@ -19,6 +19,7 @@ import com.sics.flink.connector.yashandb.source.cdc.event.StreamSplitUpdateReque
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBSnapshotSplit;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
+import com.sics.flink.connector.yashandb.utils.ListSplitter;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
@@ -35,7 +36,6 @@ import org.apache.flink.api.connector.source.Boundedness;
 import org.apache.flink.api.connector.source.SourceEvent;
 import org.apache.flink.api.connector.source.SplitEnumerator;
 import org.apache.flink.api.connector.source.SplitEnumeratorContext;
-import org.apache.flink.shaded.guava30.com.google.common.collect.Lists;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -130,7 +130,7 @@ public class YashanDBIncrementalSourceEnumerator
             "The assigner offer empty finished split information, this should not happen");
       }
       finishedSnapshotSplitMeta =
-          Lists.partition(finishedSnapshotSplitInfos, sourceConfig.getSplitMetaGroupSize());
+          ListSplitter.splitList(finishedSnapshotSplitInfos, sourceConfig.getSplitMetaGroupSize());
     }
     final int requestMetaGroupId = requestEvent.getRequestMetaGroupId();
     final int totalFinishedSplitSizeOfReader = requestEvent.getTotalFinishedSplitSize();

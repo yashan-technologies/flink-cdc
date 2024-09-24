@@ -1,13 +1,13 @@
 ## YashanDB Connector
 
-The YashanDB connector allows for reading data and write data from YashanDB database. This document describes how to setup the YashanDB  connector to run SQL queries against YashanDB databases.
+YashanDB连接器允许从YashanDB数据库读取数据和写入数据。本文档描述了如何设置YashanDB连接器以对YashanDB数据库运行SQL查询。
 
-## 版本说明
+## 版本兼容
 
-- jdk version：jdk11以及以上
-- flink version：1.15
-- yashandb jdbc version: none
-- yashandb version: 23.2及以上
+| Connector Version | Flink Version       | YashanDB Version | YashanDB Jdbc Version | Java Version  |
+| ----------------- | ------------------- | ---------------- | --------------------- | ------------- |
+| 1.1.0             | 1.15                | 23.2及以上       | 1.6.0以及以上         | jdk11以及以上 |
+| 1.2.0             | 1.16,1.17,1.18,1.19 | 23.2及以上       | 1.6.0以及以上         | jdk11以及以上 |
 
 ## 依赖说明
 

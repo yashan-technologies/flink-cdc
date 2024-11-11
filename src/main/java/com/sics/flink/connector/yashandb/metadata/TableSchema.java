@@ -56,7 +56,6 @@ public class TableSchema implements Serializable {
     if (tableMetadata == null) {
       return new TableSchema(tableId, null, null);
     }
-    Map<String, Integer> primaryKeys = tableMetadata.getPrimaryKeys();
     List<TableColumn> columnList = new ArrayList<>();
     tableMetadata
         .getColumns()
@@ -66,6 +65,6 @@ public class TableSchema implements Serializable {
                 columnList.add(new TableColumn(column.getColumnName(), column.getDataType()));
               }
             });
-    return new TableSchema(tableId, columnList, new ArrayList<>(primaryKeys.keySet()));
+    return new TableSchema(tableId, columnList);
   }
 }

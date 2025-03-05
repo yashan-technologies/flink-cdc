@@ -368,19 +368,13 @@ public class YstreamReadTask implements ReadTask {
     String transactionId = String.valueOf(dml.getTransactionId());
     Transaction transaction = transactionCache.get(transactionId);
     TableId tableId = new TableId(dml.getTableId().getSchema(), dml.getTableId().getTable());
-    List<YstreamColumn> newColumns =
-        dml.getNewValues().getColumns().stream()
-            .sorted(Comparator.comparing(YstreamColumn::getColId))
+    List<YstreamColumn> newColumns = getNewColumnsExcludeDeletedColumn(dml);
+    List<YstreamColumn> oldColumns = getOldColumnsExcludeDeletedColumn(dml);
+    List<Column> metadataColumns =
+        record.getTableMetadata().getColumns().stream()
+            .filter(column -> !column.isDeleted())
             .collect(Collectors.toList());
-    List<YstreamColumn> oldColumns =
-        dml.getOldValues().getColumns().stream()
-            .sorted(Comparator.comparing(YstreamColumn::getColId))
-            .collect(Collectors.toList());
-    int size =
-        (int)
-            record.getTableMetadata().getColumns().stream()
-                .filter(column -> !column.isDeleted())
-                .count();
+    int size = metadataColumns.size();
 
     DmlChangeEvent dmlChangeEvent = null;
     Object[] newValues;
@@ -404,15 +398,14 @@ public class YstreamReadTask implements ReadTask {
         dmlChangeEvent = new DmlChangeEvent(Operation.DML_I, newValues, null);
         break;
       case UPDATE:
+        // cache column id and index map
         Map<Integer, Integer> colIdAndIdxMap = new HashMap<>();
-        List<Column> columns =
-            record.getTableMetadata().getColumns().stream()
-                .filter(column -> !column.isDeleted())
-                .collect(Collectors.toList());
+        // cache lob column and column id map
         Map<String, Integer> lobAndColIdMap = new HashMap<>();
+        // cache column name and column id map
         Map<String, Integer> colNameAndColIdMap = new HashMap<>();
-        for (int i = 0; i < columns.size(); i++) {
-          Column column = columns.get(i);
+        for (int i = 0; i < metadataColumns.size(); i++) {
+          Column column = metadataColumns.get(i);
           colIdAndIdxMap.put(column.getColumnId(), i);
           if (outRowDataType.contains(column.getDataType())) {
             lobAndColIdMap.put(column.getColumnName(), column.getColumnId());
@@ -483,6 +476,20 @@ public class YstreamReadTask implements ReadTask {
               dmlChangeEvent);
       transaction.getEvents().add(sourceRecord);
     }
+  }
+
+  private static List<YstreamColumn> getOldColumnsExcludeDeletedColumn(YstreamDml dml) {
+    return dml.getOldValues().getColumns().stream()
+        .filter(ystreamColumn -> !ystreamColumn.getColumn().isDeleted())
+        .sorted(Comparator.comparing(YstreamColumn::getColId))
+        .collect(Collectors.toList());
+  }
+
+  private static List<YstreamColumn> getNewColumnsExcludeDeletedColumn(YstreamDml dml) {
+    return dml.getNewValues().getColumns().stream()
+        .filter(ystreamColumn -> !ystreamColumn.getColumn().isDeleted())
+        .sorted(Comparator.comparing(YstreamColumn::getColId))
+        .collect(Collectors.toList());
   }
 
   /** There is still a lot of room for optimization here。 */

@@ -119,9 +119,17 @@ public abstract class CdcTestBase {
       connection.setAutoCommit(false);
       Statement statement = connection.createStatement();
       String stopSql = String.format(YSTREAM_STOP_SERVER_FORMAT, serverName);
-      statement.execute(stopSql);
+      try {
+        statement.execute(stopSql);
+      } catch (SQLException e) {
+        // do nothing
+      }
       String dropSql = String.format(YSTREAM_DROP_SERVER_FORMAT, serverName);
-      statement.execute(dropSql);
+      try {
+        statement.execute(dropSql);
+      } catch (SQLException e) {
+        // do nothing
+      }
       //      try {
       //          statement.execute("drop table " + sourceTab.getTable());
       //      } catch (SQLException e) {

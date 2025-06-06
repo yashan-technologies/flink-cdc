@@ -22,7 +22,7 @@ pipeline{
             steps{
                 cleanWs()
                 checkout scm
-                dir("ciscript"){ git url: 'git@git.yasdb.com:test1/ciscript.git', branch: "master" }
+                dir("ciscript"){ git url: 'git@git-tools.yasdb.com:test1/ciscript.git', branch: "master" }
                 sh """
                 set -ex
                 bash ${WORKSPACE}/ciscript/L2_L3_docker/L2_flink_compile_pkg.sh flink_Merge_Build ${BRANCH_NAME}

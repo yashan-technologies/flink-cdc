@@ -30,11 +30,17 @@ import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
 import java.io.IOException;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.annotation.VisibleForTesting;
+import org.apache.flink.shaded.guava30.com.google.common.cache.Cache;
+import org.apache.flink.shaded.guava30.com.google.common.cache.CacheBuilder;
+import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.table.functions.FunctionContext;
 import org.apache.flink.table.functions.TableFunction;
@@ -62,6 +68,11 @@ public class JdbcRowDataLookupFunction extends TableFunction<RowData> {
 
   private transient FieldNamedPreparedStatement statement;
 
+  private transient Cache<RowData, List<RowData>> cache;
+  private final long cacheMaxSize;
+  private final long cacheExpireMs;
+  private final boolean cacheMissingKey;
+
   public JdbcRowDataLookupFunction(
       InternalJdbcConnectionOptions options,
       JdbcLookupOptions lookupOptions,
@@ -85,7 +96,10 @@ public class JdbcRowDataLookupFunction extends TableFunction<RowData> {
                   return fieldTypes[nameList.indexOf(s)];
                 })
             .toArray(DataType[]::new);
+    this.cacheMaxSize = lookupOptions.getCacheMaxSize();
+    this.cacheExpireMs = lookupOptions.getCacheExpireMs();
     this.maxRetryTimes = lookupOptions.getMaxRetryTimes();
+    this.cacheMissingKey = lookupOptions.getCacheMissingKey();
     this.query =
         options
             .getDialect()
@@ -105,6 +119,14 @@ public class JdbcRowDataLookupFunction extends TableFunction<RowData> {
   public void open(FunctionContext context) throws Exception {
     try {
       establishConnectionAndStatement();
+
+      this.cache =
+          cacheMaxSize == -1 || cacheExpireMs == -1
+              ? null
+              : CacheBuilder.newBuilder()
+                  .expireAfterWrite(cacheExpireMs, TimeUnit.MILLISECONDS)
+                  .maximumSize(cacheMaxSize)
+                  .build();
     } catch (SQLException sqe) {
       throw new IllegalArgumentException("open() failed.", sqe);
     } catch (ClassNotFoundException cnfe) {
@@ -137,5 +159,71 @@ public class JdbcRowDataLookupFunction extends TableFunction<RowData> {
   @VisibleForTesting
   public Connection getDbConnection() {
     return connectionProvider.getConnection();
+  }
+
+  /**
+   * This is a lookup method which is called by Flink framework in runtime.
+   *
+   * @param keys lookup keys
+   */
+  public void eval(Object... keys) {
+    RowData keyRow = GenericRowData.of(keys);
+    if (cache != null) {
+      List<RowData> cachedRows = cache.getIfPresent(keyRow);
+      if (cachedRows != null) {
+        for (RowData cachedRow : cachedRows) {
+          collect(cachedRow);
+        }
+        return;
+      }
+    }
+
+    for (int retry = 0; retry <= maxRetryTimes; retry++) {
+      try {
+        statement.clearParameters();
+        statement = lookupKeyRowConverter.toExternal(keyRow, statement);
+        try (ResultSet resultSet = statement.executeQuery()) {
+          if (cache == null) {
+            while (resultSet.next()) {
+              collect(jdbcRowConverter.toInternal(resultSet));
+            }
+          } else {
+            ArrayList<RowData> rows = new ArrayList<>();
+            while (resultSet.next()) {
+              RowData row = jdbcRowConverter.toInternal(resultSet);
+              rows.add(row);
+              collect(row);
+            }
+            rows.trimToSize();
+            if (!rows.isEmpty() || cacheMissingKey) {
+              cache.put(keyRow, rows);
+            }
+          }
+        }
+        break;
+      } catch (SQLException e) {
+        LOG.error(String.format("JDBC executeBatch error, retry times = %d", retry), e);
+        if (retry >= maxRetryTimes) {
+          throw new RuntimeException("Execution of JDBC statement failed.", e);
+        }
+
+        try {
+          if (!connectionProvider.isConnectionValid()) {
+            statement.close();
+            connectionProvider.closeConnection();
+            establishConnectionAndStatement();
+          }
+        } catch (SQLException | ClassNotFoundException exception) {
+          LOG.error("JDBC connection is not valid, and reestablish connection failed", exception);
+          throw new RuntimeException("Reestablish JDBC connection failed", exception);
+        }
+
+        try {
+          Thread.sleep(1000 * retry);
+        } catch (InterruptedException e1) {
+          throw new RuntimeException(e1);
+        }
+      }
+    }
   }
 }

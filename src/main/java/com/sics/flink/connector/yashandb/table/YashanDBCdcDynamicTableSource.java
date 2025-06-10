@@ -144,8 +144,11 @@ public class YashanDBCdcDynamicTableSource
         YashanDBSourceBuilder.<RowData>newBuilder()
             .url(options.getDbURL())
             .databaseList(options.getSchemaName())
-            .schemaList(options.getSchemaName())
-            .tableList("" + options.getSchemaName() + "." + options.getTableName() + "")
+            // tableSource only support single table, so we can't pass schemaList
+            // if input schemaList, will be caused exception because ystream will output schemaList
+            // data.
+            .schemaList()
+            .tableList(options.getSchemaName() + "." + options.getTableName())
             .username(options.getUsername().get())
             .password(options.getPassword().get())
             .hostname(config.get(HOSTNAME))

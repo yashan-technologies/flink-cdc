@@ -43,7 +43,7 @@ public class JdbcConnectionOptions implements Serializable {
       int connectionCheckTimeoutSeconds) {
     Preconditions.checkArgument(connectionCheckTimeoutSeconds > 0);
     this.url = Preconditions.checkNotNull(url, "jdbc url is empty");
-    this.driverName = "com.yashandb.jdbc.Driver";
+    this.driverName = driverName;
     this.username = username;
     this.password = password;
     this.connectionCheckTimeoutSeconds = connectionCheckTimeoutSeconds;

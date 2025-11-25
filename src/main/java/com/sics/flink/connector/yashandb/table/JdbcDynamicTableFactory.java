@@ -18,59 +18,32 @@
 
 package com.sics.flink.connector.yashandb.table;
 
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.BULK_LOAD_ENABLE;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.DRIVER;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.HOSTNAME;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.INVERT_BIT_TYPE_DATA;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_CACHE_MAX_ROWS;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_CACHE_MISSING_KEY;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_CACHE_TTL;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.LOOKUP_MAX_RETRIES;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.MAX_RETRY_TIMEOUT;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.PASSWORD;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.PORT;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_AUTO_COMMIT;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_FETCH_SIZE;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_COLUMN;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_LOWER_BOUND;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_NUM;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_PARTITION_UPPER_BOUND;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_STARTUP_MODE;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCHEMA_NAME;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_BUFFER_FLUSH_INTERVAL;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_BUFFER_FLUSH_MAX_ROWS;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_MAX_RETRIES;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_PARALLELISM;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SINK_SEMANTIC;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.TABLE_NAME;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.URL;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.USERNAME;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.*;
+import static org.apache.flink.util.Preconditions.checkState;
 
 import com.sics.flink.connector.yashandb.JdbcExecutionOptions;
-import com.sics.flink.connector.yashandb.constant.SinkSemantic;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
-import com.sics.flink.connector.yashandb.dialect.JdbcDialectLoader;
-import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
+import com.sics.flink.connector.yashandb.dialect.JdbcDialects;
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.configuration.ConfigOption;
 import org.apache.flink.configuration.ConfigOptions;
 import org.apache.flink.configuration.ReadableConfig;
+import org.apache.flink.table.api.TableSchema;
 import org.apache.flink.table.connector.sink.DynamicTableSink;
 import org.apache.flink.table.connector.source.DynamicTableSource;
 import org.apache.flink.table.factories.DynamicTableSinkFactory;
 import org.apache.flink.table.factories.DynamicTableSourceFactory;
 import org.apache.flink.table.factories.FactoryUtil;
-import org.apache.flink.table.types.DataType;
-import org.apache.flink.table.types.logical.RowType;
+import org.apache.flink.table.utils.TableSchemaUtils;
 import org.apache.flink.util.Preconditions;
 
 /**
@@ -82,7 +55,113 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
 
   public static final String IDENTIFIER = "yashandb";
 
-  public JdbcDynamicTableFactory() {}
+  public static final ConfigOption<String> URL =
+      ConfigOptions.key("url")
+          .stringType()
+          .noDefaultValue()
+          .withDescription("The JDBC database URL.");
+  public static final ConfigOption<String> TABLE_NAME =
+      ConfigOptions.key("table-name")
+          .stringType()
+          .noDefaultValue()
+          .withDescription("The JDBC table name.");
+  public static final ConfigOption<String> USERNAME =
+      ConfigOptions.key("username")
+          .stringType()
+          .noDefaultValue()
+          .withDescription("The JDBC user name.");
+  public static final ConfigOption<String> PASSWORD =
+      ConfigOptions.key("password")
+          .stringType()
+          .noDefaultValue()
+          .withDescription("The JDBC password.");
+  private static final ConfigOption<String> DRIVER =
+      ConfigOptions.key("driver")
+          .stringType()
+          .noDefaultValue()
+          .withDescription(
+              "The class name of the JDBC driver to use to connect to this URL. "
+                  + "If not set, it will automatically be derived from the URL.");
+  public static final ConfigOption<Duration> MAX_RETRY_TIMEOUT =
+      ConfigOptions.key("connection.max-retry-timeout")
+          .durationType()
+          .defaultValue(Duration.ofSeconds(60))
+          .withDescription("Maximum timeout between retries.");
+
+  // read config options
+  private static final ConfigOption<String> SCAN_PARTITION_COLUMN =
+      ConfigOptions.key("scan.partition.column")
+          .stringType()
+          .noDefaultValue()
+          .withDescription("The column name used for partitioning the input.");
+  private static final ConfigOption<Integer> SCAN_PARTITION_NUM =
+      ConfigOptions.key("scan.partition.num")
+          .intType()
+          .noDefaultValue()
+          .withDescription("The number of partitions.");
+  private static final ConfigOption<Long> SCAN_PARTITION_LOWER_BOUND =
+      ConfigOptions.key("scan.partition.lower-bound")
+          .longType()
+          .noDefaultValue()
+          .withDescription("The smallest value of the first partition.");
+  private static final ConfigOption<Long> SCAN_PARTITION_UPPER_BOUND =
+      ConfigOptions.key("scan.partition.upper-bound")
+          .longType()
+          .noDefaultValue()
+          .withDescription("The largest value of the last partition.");
+  private static final ConfigOption<Integer> SCAN_FETCH_SIZE =
+      ConfigOptions.key("scan.fetch-size")
+          .intType()
+          .defaultValue(0)
+          .withDescription(
+              "Gives the reader a hint as to the number of rows that should be fetched "
+                  + "from the database per round-trip when reading. "
+                  + "If the value is zero, this hint is ignored.");
+  private static final ConfigOption<Boolean> SCAN_AUTO_COMMIT =
+      ConfigOptions.key("scan.auto-commit")
+          .booleanType()
+          .defaultValue(true)
+          .withDescription("Sets whether the driver is in auto-commit mode.");
+
+  // look up config options
+  private static final ConfigOption<Long> LOOKUP_CACHE_MAX_ROWS =
+      ConfigOptions.key("lookup.cache.max-rows")
+          .longType()
+          .defaultValue(-1L)
+          .withDescription(
+              "The max number of rows of lookup cache, over this value, the oldest rows will "
+                  + "be eliminated. \"cache.max-rows\" and \"cache.ttl\" options must all be specified if any of them is "
+                  + "specified.");
+  private static final ConfigOption<Duration> LOOKUP_CACHE_TTL =
+      ConfigOptions.key("lookup.cache.ttl")
+          .durationType()
+          .defaultValue(Duration.ofSeconds(10))
+          .withDescription("The cache time to live.");
+  private static final ConfigOption<Integer> LOOKUP_MAX_RETRIES =
+      ConfigOptions.key("lookup.max-retries")
+          .intType()
+          .defaultValue(3)
+          .withDescription("The max retry times if lookup database failed.");
+
+  // write config options
+  private static final ConfigOption<Integer> SINK_BUFFER_FLUSH_MAX_ROWS =
+      ConfigOptions.key("sink.buffer-flush.max-rows")
+          .intType()
+          .defaultValue(100)
+          .withDescription(
+              "The flush max size (includes all append, upsert and delete records), over this number"
+                  + " of records, will flush data.");
+  private static final ConfigOption<Duration> SINK_BUFFER_FLUSH_INTERVAL =
+      ConfigOptions.key("sink.buffer-flush.interval")
+          .durationType()
+          .defaultValue(Duration.ofSeconds(1))
+          .withDescription(
+              "The flush interval mills, over this time, asynchronous threads will flush data.");
+  private static final ConfigOption<Integer> SINK_MAX_RETRIES =
+      ConfigOptions.key("sink.max-retries")
+          .intType()
+          .defaultValue(3)
+          .withDescription("The max retry times if writing records to database failed.");
 
   @Override
   public DynamicTableSink createDynamicTableSink(Context context) {
@@ -91,21 +170,20 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     final ReadableConfig config = helper.getOptions();
 
     helper.validate();
-    validateConfigOptions(config, context.getClassLoader());
-    validateDataTypeWithJdbcDialect(
-        context.getPhysicalRowDataType(), config.get(URL), context.getClassLoader());
-    InternalJdbcConnectionOptions jdbcOptions = getJdbcOptions(config, context.getClassLoader());
+    validateConfigOptions(config);
+    JdbcOptions jdbcOptions = getJdbcOptions(config);
+    TableSchema physicalSchema =
+        TableSchemaUtils.getPhysicalSchema(context.getCatalogTable().getSchema());
 
     return new JdbcDynamicTableSink(
         jdbcOptions,
         getJdbcExecutionOptions(config),
         getJdbcDmlOptions(
             jdbcOptions,
-            context.getPhysicalRowDataType(),
-            context.getPrimaryKeyIndexes(),
+            physicalSchema,
             config.get(INVERT_BIT_TYPE_DATA),
             config.get(BULK_LOAD_ENABLE)),
-        context.getPhysicalRowDataType());
+        physicalSchema);
   }
 
   @Override
@@ -115,34 +193,25 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     final ReadableConfig config = helper.getOptions();
 
     helper.validate();
-    validateConfigOptions(config, context.getClassLoader());
-    validateDataTypeWithJdbcDialect(
-        context.getPhysicalRowDataType(), config.get(URL), context.getClassLoader());
+    validateConfigOptions(config);
+    TableSchema physicalSchema =
+        TableSchemaUtils.getPhysicalSchema(context.getCatalogTable().getSchema());
     return new JdbcDynamicTableSource(
-        config,
-        getJdbcOptions(helper.getOptions(), context.getClassLoader()),
+        getJdbcOptions(helper.getOptions()),
         getJdbcReadOptions(helper.getOptions()),
-        getJdbcLookupOptions(config),
-        context.getPhysicalRowDataType());
+        getJdbcLookupOptions(helper.getOptions()),
+        physicalSchema);
   }
 
-  private static void validateDataTypeWithJdbcDialect(
-      DataType dataType, String url, ClassLoader classLoader) {
-    final JdbcDialect dialect = JdbcDialectLoader.load(url, classLoader);
-    dialect.validate((RowType) dataType.getLogicalType());
-  }
-
-  private InternalJdbcConnectionOptions getJdbcOptions(
-      ReadableConfig readableConfig, ClassLoader classLoader) {
+  private JdbcOptions getJdbcOptions(ReadableConfig readableConfig) {
     final String url = readableConfig.get(URL);
-    final InternalJdbcConnectionOptions.Builder builder =
-        InternalJdbcConnectionOptions.builder()
-            .setClassLoader(classLoader)
+    final JdbcOptions.Builder builder =
+        JdbcOptions.builder()
             .setDBUrl(url)
-            .setTableName(readableConfig.get(TABLE_NAME))
             .setSchemaName(readableConfig.get(SCHEMA_NAME))
-            .setDialect(JdbcDialectLoader.load(url, classLoader))
-            .setParallelism(readableConfig.getOptional(SINK_PARALLELISM).orElse(null))
+            .setTableName(readableConfig.get(TABLE_NAME))
+            .setDialect(JdbcDialects.get(url).get())
+            .setParallelism(readableConfig.getOptional(FactoryUtil.SINK_PARALLELISM).orElse(null))
             .setConnectionCheckTimeoutSeconds(
                 (int) readableConfig.get(MAX_RETRY_TIMEOUT).getSeconds());
 
@@ -166,44 +235,39 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     return builder.build();
   }
 
-  private JdbcExecutionOptions getJdbcExecutionOptions(ReadableConfig config) {
-    final JdbcExecutionOptions.Builder builder = new JdbcExecutionOptions.Builder();
-    builder.withBatchSize(config.get(SINK_BUFFER_FLUSH_MAX_ROWS));
-    builder.withBatchIntervalMs(config.get(SINK_BUFFER_FLUSH_INTERVAL).toMillis());
-    builder.withMaxRetries(config.get(SINK_MAX_RETRIES));
-    builder.withSinkSemantic(SinkSemantic.fromName(config.get(SINK_SEMANTIC)));
-    return builder.build();
-  }
-
-  private JdbcDmlOptions getJdbcDmlOptions(
-      InternalJdbcConnectionOptions jdbcOptions,
-      DataType dataType,
-      int[] primaryKeyIndexes,
-      boolean invertBitTypeData,
-      boolean bulkLoadEnable) {
-
-    String[] keyFields =
-        Arrays.stream(primaryKeyIndexes)
-            .mapToObj(i -> DataType.getFieldNames(dataType).get(i))
-            .toArray(String[]::new);
-
-    return JdbcDmlOptions.builder()
-        .withTableName(jdbcOptions.getTableName())
-        .withSchemaName(jdbcOptions.getSchemaName())
-        .withDialect(jdbcOptions.getDialect())
-        .withFieldNames(DataType.getFieldNames(dataType).toArray(new String[0]))
-        .withKeyFields(keyFields.length > 0 ? keyFields : null)
-        .withInvertBitTypeData(invertBitTypeData)
-        .withBulkLoadEnable(bulkLoadEnable)
-        .build();
-  }
-
   private JdbcLookupOptions getJdbcLookupOptions(ReadableConfig readableConfig) {
     return new JdbcLookupOptions(
         readableConfig.get(LOOKUP_CACHE_MAX_ROWS),
         readableConfig.get(LOOKUP_CACHE_TTL).toMillis(),
         readableConfig.get(LOOKUP_MAX_RETRIES),
         readableConfig.get(LOOKUP_CACHE_MISSING_KEY));
+  }
+
+  private JdbcExecutionOptions getJdbcExecutionOptions(ReadableConfig config) {
+    final JdbcExecutionOptions.Builder builder = new JdbcExecutionOptions.Builder();
+    builder.withBatchSize(config.get(SINK_BUFFER_FLUSH_MAX_ROWS));
+    builder.withBatchIntervalMs(config.get(SINK_BUFFER_FLUSH_INTERVAL).toMillis());
+    builder.withMaxRetries(config.get(SINK_MAX_RETRIES));
+    return builder.build();
+  }
+
+  private JdbcDmlOptions getJdbcDmlOptions(
+      JdbcOptions jdbcOptions,
+      TableSchema schema,
+      boolean invertBitTypeData,
+      boolean bulkLoadEnable) {
+    String[] keyFields =
+        schema.getPrimaryKey().map(pk -> pk.getColumns().toArray(new String[0])).orElse(null);
+
+    return JdbcDmlOptions.builder()
+        .withSchemaName(jdbcOptions.getSchemaName())
+        .withTableName(jdbcOptions.getTableName())
+        .withDialect(jdbcOptions.getDialect())
+        .withFieldNames(schema.getFieldNames())
+        .withKeyFields(keyFields)
+        .withInvertBitTypeData(invertBitTypeData)
+        .withBulkLoadEnable(bulkLoadEnable)
+        .build();
   }
 
   @Override
@@ -250,27 +314,10 @@ public class JdbcDynamicTableFactory implements DynamicTableSourceFactory, Dynam
     return optionalOptions;
   }
 
-  @Override
-  public Set<ConfigOption<?>> forwardOptions() {
-    return Stream.of(
-            URL,
-            TABLE_NAME,
-            SCHEMA_NAME,
-            USERNAME,
-            PASSWORD,
-            DRIVER,
-            SINK_BUFFER_FLUSH_MAX_ROWS,
-            SINK_BUFFER_FLUSH_INTERVAL,
-            SINK_MAX_RETRIES,
-            MAX_RETRY_TIMEOUT,
-            SCAN_FETCH_SIZE,
-            SCAN_AUTO_COMMIT)
-        .collect(Collectors.toSet());
-  }
-
-  private void validateConfigOptions(ReadableConfig config, ClassLoader classLoader) {
+  private void validateConfigOptions(ReadableConfig config) {
     String jdbcUrl = config.get(URL);
-    JdbcDialectLoader.load(jdbcUrl, classLoader);
+    final Optional<JdbcDialect> dialect = JdbcDialects.get(jdbcUrl);
+    checkState(dialect.isPresent(), "Cannot handle such jdbc url: " + jdbcUrl);
 
     checkAllOrNone(config, new ConfigOption[] {USERNAME, PASSWORD});
 

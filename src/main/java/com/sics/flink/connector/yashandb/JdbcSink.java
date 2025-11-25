@@ -18,7 +18,7 @@
 package com.sics.flink.connector.yashandb;
 
 import com.sics.flink.connector.yashandb.internal.GenericJdbcSinkFunction;
-import com.sics.flink.connector.yashandb.internal.JdbcOutputFormat;
+import com.sics.flink.connector.yashandb.internal.JdbcBatchingOutputFormat;
 import com.sics.flink.connector.yashandb.internal.connection.SimpleJdbcConnectionProvider;
 import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExecutor;
 import com.sics.flink.connector.yashandb.xa.JdbcXaSinkFunction;
@@ -27,6 +27,7 @@ import java.util.function.Function;
 import javax.sql.XADataSource;
 import org.apache.flink.annotation.PublicEvolving;
 import org.apache.flink.streaming.api.functions.sink.SinkFunction;
+import org.apache.flink.util.Preconditions;
 import org.apache.flink.util.function.SerializableSupplier;
 
 /** Facade to create JDBC {@link SinkFunction sinks}. */
@@ -66,12 +67,16 @@ public class JdbcSink {
       JdbcExecutionOptions executionOptions,
       JdbcConnectionOptions connectionOptions) {
     return new GenericJdbcSinkFunction<>(
-        new JdbcOutputFormat<>(
+        new JdbcBatchingOutputFormat<>(
             new SimpleJdbcConnectionProvider(connectionOptions),
             executionOptions,
-            context ->
-                JdbcBatchStatementExecutor.simple(sql, statementBuilder, Function.identity()),
-            JdbcOutputFormat.RecordExtractor.identity()));
+            context -> {
+              Preconditions.checkState(
+                  !context.getExecutionConfig().isObjectReuseEnabled(),
+                  "objects can not be reused with JDBC sink function");
+              return JdbcBatchStatementExecutor.simple(sql, statementBuilder, Function.identity());
+            },
+            JdbcBatchingOutputFormat.RecordExtractor.identity()));
   }
 
   /**
@@ -87,9 +92,7 @@ public class JdbcSink {
    * @param <T> type of data in {@link org.apache.flink.streaming.runtime.streamrecord.StreamRecord
    *     StreamRecord}.
    * @param executionOptions parameters of execution, such as batch size and maximum retries
-   * @param exactlyOnceOptions exactly-once options. Note: maxRetries setting must be strictly set
-   *     to 0 for the created sink to work properly and not to produce duplicates. See issue
-   *     FLINK-22311 for details.
+   * @param exactlyOnceOptions exactly-once options
    * @param dataSourceSupplier supplies the {@link XADataSource}
    */
   public static <T> SinkFunction<T> exactlyOnceSink(

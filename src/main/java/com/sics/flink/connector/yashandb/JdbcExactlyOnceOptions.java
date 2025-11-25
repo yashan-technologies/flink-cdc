@@ -44,7 +44,7 @@ import org.apache.flink.util.Preconditions;
  *   <li>block when using with some non-MVCC databases, if there are ended-not-prepared transactions
  * </ol>
  *
- * <p>See also {@link org.apache.flink.connector.jdbc.xa.XaFacade#recover()}
+ * <p>See also {@link com.sics.flink.connector.yashandb.xa.XaFacade#recover()}
  */
 @PublicEvolving
 public class JdbcExactlyOnceOptions implements Serializable {
@@ -103,7 +103,6 @@ public class JdbcExactlyOnceOptions implements Serializable {
   }
 
   /** JDBCExactlyOnceOptionsBuilder. */
-  @PublicEvolving
   public static class JDBCExactlyOnceOptionsBuilder {
     private boolean recoveredAndRollback = DEFAULT_RECOVERED_AND_ROLLBACK;
     private int maxCommitAttempts = DEFAULT_MAX_COMMIT_ATTEMPTS;

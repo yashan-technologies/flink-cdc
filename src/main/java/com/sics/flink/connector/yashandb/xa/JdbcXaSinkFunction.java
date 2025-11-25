@@ -17,26 +17,22 @@
 
 package com.sics.flink.connector.yashandb.xa;
 
+import static com.sics.flink.connector.yashandb.xa.JdbcXaSinkFunctionState.of;
+
 import com.sics.flink.connector.yashandb.JdbcExactlyOnceOptions;
 import com.sics.flink.connector.yashandb.JdbcExecutionOptions;
 import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
-import com.sics.flink.connector.yashandb.internal.JdbcOutputFormat;
+import com.sics.flink.connector.yashandb.internal.JdbcBatchingOutputFormat;
 import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExecutor;
+import com.sics.flink.connector.yashandb.xa.XaFacade.EmptyXaTransactionException;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.Function;
 import javax.transaction.xa.Xid;
 import org.apache.flink.annotation.Internal;
-import org.apache.flink.api.common.ExecutionConfig;
 import org.apache.flink.api.common.functions.AbstractRichFunction;
 import org.apache.flink.api.common.state.CheckpointListener;
-import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.api.java.tuple.Tuple2;
-import org.apache.flink.api.java.typeutils.InputTypeConfigurable;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.runtime.state.FunctionInitializationContext;
 import org.apache.flink.runtime.state.FunctionSnapshotContext;
@@ -118,22 +114,22 @@ import org.slf4j.LoggerFactory;
  * </tbody>
  * </table>
  *
+ * <p>Attention: JdbcXaSinkFunction does not support exactly-once mode with MySQL or other databases
+ * that do not support multiple XA transaction per connection. We will improve the support in
+ * FLINK-22239.
+ *
  * @since 1.13
  */
 @Internal
 public class JdbcXaSinkFunction<T> extends AbstractRichFunction
-    implements CheckpointedFunction,
-        CheckpointListener,
-        SinkFunction<T>,
-        AutoCloseable,
-        InputTypeConfigurable {
+    implements CheckpointedFunction, CheckpointListener, SinkFunction<T>, AutoCloseable {
 
   private static final Logger LOG = LoggerFactory.getLogger(JdbcXaSinkFunction.class);
 
   private final XaFacade xaFacade;
   private final XaGroupOps xaGroupOps;
   private final XidGenerator xidGenerator;
-  private final JdbcOutputFormat<T, T, JdbcBatchStatementExecutor<T>> outputFormat;
+  private final JdbcBatchingOutputFormat<T, T, JdbcBatchStatementExecutor<T>> outputFormat;
   private final XaSinkStateHandler stateHandler;
   private final JdbcExactlyOnceOptions options;
 
@@ -151,9 +147,6 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
    *
    * <p>All parameters must be {@link java.io.Serializable serializable}.
    *
-   * <p>Note: {@link JdbcExecutionOptions} maxRetries setting must be strictly set to 0 for this
-   * sink to work properly and not to produce duplicates. See issue FLINK-22311 for details.
-   *
    * @param xaFacade {@link XaFacade} to manage XA transactions
    */
   public JdbcXaSinkFunction(
@@ -163,12 +156,16 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
       JdbcExecutionOptions executionOptions,
       JdbcExactlyOnceOptions options) {
     this(
-        new JdbcOutputFormat<>(
+        new JdbcBatchingOutputFormat<>(
             xaFacade,
             executionOptions,
-            context ->
-                JdbcBatchStatementExecutor.simple(sql, statementBuilder, Function.identity()),
-            JdbcOutputFormat.RecordExtractor.identity()),
+            context -> {
+              Preconditions.checkState(
+                  !context.getExecutionConfig().isObjectReuseEnabled(),
+                  "objects can not be reused with JDBC sink function");
+              return JdbcBatchStatementExecutor.simple(sql, statementBuilder, Function.identity());
+            },
+            JdbcBatchingOutputFormat.RecordExtractor.identity()),
         xaFacade,
         XidGenerator.semanticXidGenerator(),
         new XaSinkStateHandlerImpl(),
@@ -181,23 +178,17 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
    *
    * <p>All parameters must be {@link java.io.Serializable serializable}.
    *
-   * @param outputFormat {@link JdbcOutputFormat} to write records with
+   * @param outputFormat {@link JdbcBatchingOutputFormat} to write records with
    * @param xaFacade {@link XaFacade} to manage XA transactions
    * @param xidGenerator {@link XidGenerator} to generate new transaction ids
    */
   public JdbcXaSinkFunction(
-      JdbcOutputFormat<T, T, JdbcBatchStatementExecutor<T>> outputFormat,
+      JdbcBatchingOutputFormat<T, T, JdbcBatchStatementExecutor<T>> outputFormat,
       XaFacade xaFacade,
       XidGenerator xidGenerator,
       XaSinkStateHandler stateHandler,
       JdbcExactlyOnceOptions options,
       XaGroupOps xaGroupOps) {
-
-    Preconditions.checkArgument(
-        outputFormat.getExecutionOptions().getMaxRetries() == 0,
-        "JDBC XA sink requires maxRetries equal to 0, otherwise it could "
-            + "cause duplicates. See issue FLINK-22311 for details.");
-
     this.xaFacade = Preconditions.checkNotNull(xaFacade);
     this.xidGenerator = Preconditions.checkNotNull(xidGenerator);
     this.outputFormat = Preconditions.checkNotNull(outputFormat);
@@ -220,16 +211,9 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
   @Override
   public void open(Configuration configuration) throws Exception {
     super.open(configuration);
-    /** 启动事务id生成器。 */
     xidGenerator.open();
-    /**
-     * 1、获取XADataSource 2、获取xaConnection 3、获取xaResource 4、从xaConnection获取connection
-     * 5、setReadOnly(false)和setAutoCommit(false)
-     */
     xaFacade.open();
-    // 获取重试的事务
     hangingXids = new LinkedList<>(xaGroupOps.failOrRollback(hangingXids).getForRetry());
-    // 事务提交
     commitUpToCheckpoint(Optional.empty());
     if (options.isDiscoverAndRollbackOnRecovery()) {
       // Pending transactions which are not included into the checkpoint might hold locks and
@@ -238,7 +222,6 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
       // transactions if they belong to it.
       xaGroupOps.recoverAndRollback(getRuntimeContext(), xidGenerator);
     }
-    // 启动初始的事务
     beginTx(0L);
     outputFormat.setRuntimeContext(getRuntimeContext());
     // open format only after starting the transaction so it gets a ready to  use connection
@@ -250,12 +233,9 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
   @Override
   public void snapshotState(FunctionSnapshotContext context) throws Exception {
     LOG.debug("snapshot state, checkpointId={}", context.getCheckpointId());
-    // flush and 预提交
     prepareCurrentTx(context.getCheckpointId());
-    // 开启新的事务
     beginTx(context.getCheckpointId() + 1);
-    // 存储预提交的事务和重试事务
-    stateHandler.store(JdbcXaSinkFunctionState.of(preparedXids, hangingXids));
+    stateHandler.store(of(preparedXids, hangingXids));
   }
 
   @Override
@@ -296,16 +276,12 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
     Preconditions.checkState(
         !hangingXids.isEmpty() && hangingXids.peekLast().equals(currentXid),
         "inconsistent internal state");
-    // 移除最后一个元素
     hangingXids.pollLast();
-    // write data to database
     outputFormat.flush();
     try {
-      // 结束事务，并进行预提交
       xaFacade.endAndPrepare(currentXid);
-      // 将此预提交的事务放进队列中
       preparedXids.add(CheckpointAndXid.createNew(checkpointId, currentXid));
-    } catch (XaFacade.EmptyXaTransactionException e) {
+    } catch (EmptyXaTransactionException e) {
       LOG.info("empty XA transaction (skip), xid: {}, checkpoint {}", currentXid, checkpointId);
     } catch (Exception e) {
       ExceptionUtils.rethrowIOException(e);
@@ -319,9 +295,7 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
   private void beginTx(long checkpointId) throws Exception {
     Preconditions.checkState(currentXid == null, "currentXid not null");
     currentXid = xidGenerator.generateXid(getRuntimeContext(), checkpointId);
-    // 将事务id插入队列最后
     hangingXids.offerLast(currentXid);
-    // 启动事务
     xaFacade.start(currentXid);
     if (checkpointId > 0) {
       // associate outputFormat with a new connection that might have been opened in start()
@@ -366,10 +340,5 @@ public class JdbcXaSinkFunction<T> extends AbstractRichFunction
           }
         });
     return new Tuple2<>(lo, hi);
-  }
-
-  @Override
-  public void setInputType(TypeInformation<?> type, ExecutionConfig executionConfig) {
-    outputFormat.setInputType(type, executionConfig);
   }
 }

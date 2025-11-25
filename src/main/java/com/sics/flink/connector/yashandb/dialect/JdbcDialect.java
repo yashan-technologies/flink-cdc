@@ -162,4 +162,12 @@ public interface JdbcDialect extends Serializable {
   default String appendDefaultUrlProperties(String url) {
     return url;
   }
+
+  /**
+   * Check if this dialect instance can handle a certain jdbc url.
+   *
+   * @param url the jdbc url.
+   * @return True if the dialect can be applied on the given jdbc url.
+   */
+  boolean canHandle(String url);
 }

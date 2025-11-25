@@ -24,11 +24,9 @@ import java.util.Collection;
 import java.util.Collections;
 import javax.annotation.concurrent.ThreadSafe;
 import javax.transaction.xa.Xid;
-import org.apache.flink.annotation.Internal;
 
 /** Thread-safe (assuming immutable {@link Xid} implementation). */
 @ThreadSafe
-@Internal
 class JdbcXaSinkFunctionState {
   private final Collection<CheckpointAndXid> prepared;
   private final Collection<Xid> hanging;

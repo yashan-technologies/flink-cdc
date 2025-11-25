@@ -38,7 +38,8 @@ import org.slf4j.LoggerFactory;
  * {@link JdbcBatchStatementExecutor} that provides upsert semantics by updating row if it exists
  * and inserting otherwise. Used in Table API.
  *
- * @deprecated This has been replaced with {@link TableInsertOrUpdateStatementExecutor}
+ * @deprecated This has been replaced with {@link TableInsertOrUpdateStatementExecutor}, will remove
+ *     this once {@link com.sics.flink.connector.yashandb.table.JdbcUpsertTableSink} is removed.
  */
 @Internal
 public final class InsertOrUpdateJdbcExecutor<R, K, V> implements JdbcBatchStatementExecutor<R> {

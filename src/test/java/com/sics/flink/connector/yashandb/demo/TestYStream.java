@@ -21,12 +21,12 @@ import java.util.List;
 import org.apache.flink.util.FlinkRuntimeException;
 
 public class TestYStream {
-  public static final String serverName = "yuyu22u";
-  public static final String url = "jdbc:yasdb://192.168.8.205:1688/SYS";
-  public static final String password = "123456";
-  public static final String username = "TEST";
-  public static final List<String> schemaList = Collections.singletonList("TEST");
-  public static final List<String> tableList = Collections.singletonList("TEST.TAB01");
+  public static final String serverName = "test";
+  public static final String url = "jdbc:yasdb://127.0.0.1:11688/SYS";
+  public static final String password = "YashanDB@123";
+  public static final String username = "CDC";
+  public static final List<String> schemaList = Collections.singletonList("CDC");
+  public static final List<String> tableList = Collections.singletonList("CDC.TEST");
 
   public static void main(String[] args) throws SQLException {
     Connection connection = DriverManager.getConnection(url, username, password);
@@ -49,8 +49,8 @@ public class TestYStream {
     try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
       boot.open(
           YstreamConfig.<YstreamRecord>builder()
-              .setHost("192.168.8.205")
-              .setPort("1688")
+              .setHost("127.0.0.1")
+              .setPort("11688")
               .setUser(username)
               .setPassword(password)
               .setDeserializer(new YstreamDeserializer())

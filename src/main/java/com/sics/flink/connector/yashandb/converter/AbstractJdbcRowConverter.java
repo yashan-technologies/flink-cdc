@@ -25,25 +25,13 @@ import com.sics.flink.connector.yashandb.utils.JdbcTypeUtil;
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.sql.Date;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Time;
-import java.sql.Timestamp;
+import java.sql.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import org.apache.flink.table.data.DecimalData;
-import org.apache.flink.table.data.GenericRowData;
-import org.apache.flink.table.data.RowData;
-import org.apache.flink.table.data.StringData;
-import org.apache.flink.table.data.TimestampData;
-import org.apache.flink.table.types.logical.DecimalType;
-import org.apache.flink.table.types.logical.LogicalType;
-import org.apache.flink.table.types.logical.LogicalTypeRoot;
-import org.apache.flink.table.types.logical.RowType;
-import org.apache.flink.table.types.logical.TimestampType;
+import org.apache.flink.table.data.*;
+import org.apache.flink.table.types.logical.*;
+import org.apache.flink.table.types.utils.TypeConversions;
 
 /** Base class for all converters that convert between JDBC object and Flink internal object. */
 public abstract class AbstractJdbcRowConverter implements JdbcRowConverter {
@@ -92,7 +80,7 @@ public abstract class AbstractJdbcRowConverter implements JdbcRowConverter {
     /**
      * Convert a jdbc field object of {@link ResultSet} to the internal data structure object.
      *
-     * @param jdbcField A single field of a {@link ResultSet}
+     * @param jdbcField
      */
     Object deserialize(Object jdbcField) throws SQLException;
   }
@@ -134,6 +122,8 @@ public abstract class AbstractJdbcRowConverter implements JdbcRowConverter {
       case DOUBLE:
       case INTERVAL_YEAR_MONTH:
       case INTERVAL_DAY_TIME:
+      case BINARY:
+      case VARBINARY:
         return val -> val;
       case TINYINT:
         return val -> ((Integer) val).byteValue();
@@ -169,9 +159,6 @@ public abstract class AbstractJdbcRowConverter implements JdbcRowConverter {
       case CHAR:
       case VARCHAR:
         return val -> StringData.fromString((String) val);
-      case BINARY:
-      case VARBINARY:
-        return val -> val;
       case ARRAY:
       case ROW:
       case MAP:
@@ -189,7 +176,9 @@ public abstract class AbstractJdbcRowConverter implements JdbcRowConverter {
 
   protected JdbcSerializationConverter wrapIntoNullableExternalConverter(
       JdbcSerializationConverter jdbcSerializationConverter, LogicalType type) {
-    final int sqlType = JdbcTypeUtil.logicalTypeToSqlType(type.getTypeRoot());
+    final int sqlType =
+        JdbcTypeUtil.typeInformationToSqlType(
+            TypeConversions.fromDataTypeToLegacyInfo(TypeConversions.fromLogicalToDataType(type)));
     return (val, index, statement) -> {
       if (val == null || val.isNullAt(index) || LogicalTypeRoot.NULL.equals(type.getTypeRoot())) {
         statement.setNull(index, sqlType);

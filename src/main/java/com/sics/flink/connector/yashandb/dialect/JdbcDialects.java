@@ -18,14 +18,23 @@
 
 package com.sics.flink.connector.yashandb.dialect;
 
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
-import org.apache.flink.table.catalog.ObjectPath;
-import org.apache.flink.table.types.DataType;
+import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 
-/** Separate the jdbc meta-information type to flink table type into the interface. */
-public interface JdbcDialectTypeMapper {
+/** Default JDBC dialects. */
+public final class JdbcDialects {
 
-  DataType mapping(ObjectPath tablePath, ResultSetMetaData metadata, int colIndex)
-      throws SQLException;
+  private static final List<JdbcDialect> DIALECTS = Arrays.asList(new YashandbDialect());
+
+  /** Fetch the JdbcDialect class corresponding to a given database url. */
+  public static Optional<JdbcDialect> get(String url) {
+    for (JdbcDialect dialect : DIALECTS) {
+      if (dialect.canHandle(url)) {
+        return Optional.of(dialect);
+      }
+    }
+    return Optional.empty();
+  }
 }

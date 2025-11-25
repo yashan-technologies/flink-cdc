@@ -25,12 +25,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.function.Supplier;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
-import org.apache.flink.api.connector.source.Boundedness;
-import org.apache.flink.api.connector.source.Source;
-import org.apache.flink.api.connector.source.SourceReader;
-import org.apache.flink.api.connector.source.SourceReaderContext;
-import org.apache.flink.api.connector.source.SplitEnumerator;
-import org.apache.flink.api.connector.source.SplitEnumeratorContext;
+import org.apache.flink.api.connector.source.*;
 import org.apache.flink.api.java.typeutils.ResultTypeQueryable;
 import org.apache.flink.connector.base.source.reader.RecordsWithSplitIds;
 import org.apache.flink.connector.base.source.reader.synchronization.FutureCompletingBlockingQueue;
@@ -112,32 +107,39 @@ public class YashanDBIncrementalSource<T>
   }
 
   private void checkYStreamServerName(YashanDBSourceConfig config) throws SQLException {
+    // 查询是否存在YStream服务，存在删除
+    ResultSet resultSet = null;
     try (Connection connection = YashanDBQueryUtils.createConnecion(config);
         Statement statement = connection.createStatement()) {
-      ResultSet resultSet =
+      String ystreamServerName = config.getYstreamServerName();
+      resultSet =
           statement.executeQuery(
               String.format(
                   "select 1 from SYS.V_$YSTREAM_SERVER where SERVER_NAME = '%s'",
-                  config.getYstreamServerName()));
+                  ystreamServerName));
+      // 存在删除该YStream服务
       if (resultSet.next()) {
-        throw new IllegalArgumentException(
-            "YashanDB YStream serverName '"
-                + config.getYstreamServerName()
-                + "' has existed in database,"
-                + " Please enter a non-existent option 'ystream.serverName' in V_$YSTREAM_SERVER.");
+        try {
+          statement.execute(String.format("EXEC DBMS_YSTREAM_ADM.STOP('%s')", ystreamServerName));
+          statement.execute(String.format("EXEC DBMS_YSTREAM_ADM.DROP('%s')", ystreamServerName));
+        } catch (SQLException e) {
+          throw new SQLException(
+              String.format("The ystream server %s stop and deletion failed", ystreamServerName),
+              e);
+        }
       }
-      resultSet.close();
-      ResultSet resultSet1 =
-          statement.executeQuery(
-              String.format(
-                  "select count(*) from SYS.V_$YSTREAM_SERVER", config.getYstreamServerName()));
-      if (resultSet1.next()) {
-        int size = resultSet1.getInt(1);
+      resultSet = statement.executeQuery("select count(*) from SYS.V_$YSTREAM_SERVER");
+      if (resultSet.next()) {
+        int size = resultSet.getInt(1);
         if (size >= Constant.YSTREAM_LIMIT_SIZE) {
           throw new IllegalArgumentException(
               "The number of YStream server in the database has reached 32, and YashanDB's YStream server supports a maximum of 32. "
                   + "Please manually execute 'EXEC DBMS_YSTREAM_ADM.DROP('ystream_server')' to delete the YStream server in' select * from V_$YSTREAM_SERVER'");
         }
+      }
+    } finally {
+      if (resultSet != null) {
+        resultSet.close();
       }
     }
   }

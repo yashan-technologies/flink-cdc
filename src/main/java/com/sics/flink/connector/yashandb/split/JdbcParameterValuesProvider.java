@@ -18,6 +18,7 @@
 
 package com.sics.flink.connector.yashandb.split;
 
+import com.sics.flink.connector.yashandb.JdbcInputFormat;
 import java.io.Serializable;
 import org.apache.flink.annotation.Experimental;
 

@@ -10,12 +10,12 @@ public class TestMysqlCdc {
   public static void main(String[] args) throws Exception {
     MySqlSource<String> mySqlSource =
         MySqlSource.<String>builder()
-            .hostname("192.168.8.203")
-            .port(3306)
+            .hostname("127.0.0.1")
+            .port(13306)
             .databaseList("test") // 设置捕获的数据库， 如果需要同步整个数据库，请将 tableList 设置为 ".*".
-            .tableList("test.tab3") // 设置捕获的表
+            .tableList("test.test_table") // 设置捕获的表
             .username("root")
-            .password("123456")
+            .password("Ceshi123")
             .serverTimeZone("UTC")
             .startupOptions(StartupOptions.latest())
             .deserializer(new JsonDebeziumDeserializationSchema()) // 将 SourceRecord 转换为 JSON 字符串

@@ -18,6 +18,6 @@
 /**
  * Provides exactly-once JDBC sink implementation using Java XA transactions API (JTA).
  *
- * @see org.apache.flink.connector.jdbc.xa.JdbcXaSinkFunction JdbcXaExactlyOnceSinkFunction
+ * @see com.sics.flink.connector.yashandb.xa.JdbcXaSinkFunction JdbcXaExactlyOnceSinkFunction
  */
 package com.sics.flink.connector.yashandb.xa;

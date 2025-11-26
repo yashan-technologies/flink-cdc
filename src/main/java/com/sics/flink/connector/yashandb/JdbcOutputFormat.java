@@ -20,7 +20,7 @@ package com.sics.flink.connector.yashandb;
 
 import static com.sics.flink.connector.yashandb.utils.JdbcUtils.setRecordToStatement;
 
-import com.sics.flink.connector.yashandb.internal.JdbcOutputFormat;
+import com.sics.flink.connector.yashandb.internal.JdbcBatchingOutputFormat;
 import com.sics.flink.connector.yashandb.internal.connection.JdbcConnectionProvider;
 import com.sics.flink.connector.yashandb.internal.connection.SimpleJdbcConnectionProvider;
 import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExecutor;
@@ -36,20 +36,20 @@ import org.slf4j.LoggerFactory;
  * supplied OutputFormatBuilder.
  */
 @Experimental
-public class JdbcRowOutputFormat
-    extends JdbcOutputFormat<Row, Row, JdbcBatchStatementExecutor<Row>> {
+public class JdbcOutputFormat
+    extends JdbcBatchingOutputFormat<Row, Row, JdbcBatchStatementExecutor<Row>> {
 
   private static final long serialVersionUID = 1L;
 
-  private static final Logger LOG = LoggerFactory.getLogger(JdbcRowOutputFormat.class);
+  private static final Logger LOG = LoggerFactory.getLogger(JdbcOutputFormat.class);
 
-  private JdbcRowOutputFormat(
+  private JdbcOutputFormat(
       JdbcConnectionProvider connectionProvider, String sql, int[] typesArray, int batchSize) {
     super(
         connectionProvider,
         new JdbcExecutionOptions.Builder().withBatchSize(batchSize).build(),
         ctx -> createRowExecutor(sql, typesArray, ctx),
-        JdbcOutputFormat.RecordExtractor.identity());
+        RecordExtractor.identity());
   }
 
   private static JdbcBatchStatementExecutor<Row> createRowExecutor(
@@ -66,7 +66,7 @@ public class JdbcRowOutputFormat
     return new JdbcOutputFormatBuilder();
   }
 
-  /** Builder for {@link JdbcRowOutputFormat}. */
+  /** Builder for {@link JdbcOutputFormat}. */
   public static class JdbcOutputFormatBuilder {
     private String username;
     private String password;
@@ -118,8 +118,8 @@ public class JdbcRowOutputFormat
      *
      * @return Configured JdbcOutputFormat
      */
-    public JdbcRowOutputFormat finish() {
-      return new JdbcRowOutputFormat(
+    public JdbcOutputFormat finish() {
+      return new JdbcOutputFormat(
           new SimpleJdbcConnectionProvider(buildConnectionOptions()), query, typesArray, batchSize);
     }
 

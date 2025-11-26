@@ -25,19 +25,14 @@ import static org.apache.flink.util.Preconditions.checkNotNull;
 import com.sics.flink.connector.yashandb.JdbcExecutionOptions;
 import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
-import com.sics.flink.connector.yashandb.internal.JdbcOutputFormat;
+import com.sics.flink.connector.yashandb.internal.JdbcBatchingOutputFormat;
 import com.sics.flink.connector.yashandb.internal.connection.SimpleJdbcConnectionProvider;
-import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExecutor;
-import com.sics.flink.connector.yashandb.internal.executor.TableBufferReducedStatementExecutor;
-import com.sics.flink.connector.yashandb.internal.executor.TableBufferedStatementExecutor;
-import com.sics.flink.connector.yashandb.internal.executor.TableInsertOrUpdateStatementExecutor;
-import com.sics.flink.connector.yashandb.internal.executor.TableSimpleStatementExecutor;
-import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
+import com.sics.flink.connector.yashandb.internal.executor.*;
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcOptions;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
 import java.io.Serializable;
 import java.util.Arrays;
-import java.util.Optional;
 import java.util.function.Function;
 import org.apache.flink.api.common.functions.RuntimeContext;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
@@ -48,45 +43,47 @@ import org.apache.flink.table.types.DataType;
 import org.apache.flink.table.types.logical.LogicalType;
 import org.apache.flink.table.types.logical.RowType;
 
-/** Builder for {@link JdbcOutputFormat} for Table/SQL. */
-public class JdbcOutputFormatBuilder implements Serializable {
+/** Builder for {@link JdbcBatchingOutputFormat} for Table/SQL. */
+public class JdbcDynamicOutputFormatBuilder implements Serializable {
 
   private static final long serialVersionUID = 1L;
 
-  private InternalJdbcConnectionOptions jdbcOptions;
+  private JdbcOptions jdbcOptions;
   private JdbcExecutionOptions executionOptions;
   private JdbcDmlOptions dmlOptions;
   private TypeInformation<RowData> rowDataTypeInformation;
   private DataType[] fieldDataTypes;
 
-  public JdbcOutputFormatBuilder() {}
+  public JdbcDynamicOutputFormatBuilder() {}
 
-  public JdbcOutputFormatBuilder setJdbcOptions(InternalJdbcConnectionOptions jdbcOptions) {
+  public JdbcDynamicOutputFormatBuilder setJdbcOptions(JdbcOptions jdbcOptions) {
     this.jdbcOptions = jdbcOptions;
     return this;
   }
 
-  public JdbcOutputFormatBuilder setJdbcExecutionOptions(JdbcExecutionOptions executionOptions) {
+  public JdbcDynamicOutputFormatBuilder setJdbcExecutionOptions(
+      JdbcExecutionOptions executionOptions) {
     this.executionOptions = executionOptions;
     return this;
   }
 
-  public JdbcOutputFormatBuilder setJdbcDmlOptions(JdbcDmlOptions dmlOptions) {
+  public JdbcDynamicOutputFormatBuilder setJdbcDmlOptions(JdbcDmlOptions dmlOptions) {
     this.dmlOptions = dmlOptions;
     return this;
   }
 
-  public JdbcOutputFormatBuilder setRowDataTypeInfo(TypeInformation<RowData> rowDataTypeInfo) {
+  public JdbcDynamicOutputFormatBuilder setRowDataTypeInfo(
+      TypeInformation<RowData> rowDataTypeInfo) {
     this.rowDataTypeInformation = rowDataTypeInfo;
     return this;
   }
 
-  public JdbcOutputFormatBuilder setFieldDataTypes(DataType[] fieldDataTypes) {
+  public JdbcDynamicOutputFormatBuilder setFieldDataTypes(DataType[] fieldDataTypes) {
     this.fieldDataTypes = fieldDataTypes;
     return this;
   }
 
-  public JdbcOutputFormat<RowData, ?, ?> build() {
+  public JdbcBatchingOutputFormat<RowData, ?, ?> build() {
     checkNotNull(jdbcOptions, "jdbc options can not be null");
     checkNotNull(dmlOptions, "jdbc dml options can not be null");
     checkNotNull(executionOptions, "jdbc execution options can not be null");
@@ -95,43 +92,21 @@ public class JdbcOutputFormatBuilder implements Serializable {
         Arrays.stream(fieldDataTypes).map(DataType::getLogicalType).toArray(LogicalType[]::new);
     if (dmlOptions.getKeyFields().isPresent() && dmlOptions.getKeyFields().get().length > 0) {
       // upsert query
-      return new JdbcOutputFormat<>(
+      return new JdbcBatchingOutputFormat<>(
           new SimpleJdbcConnectionProvider(jdbcOptions),
           executionOptions,
           ctx -> createBufferReduceExecutor(dmlOptions, ctx, rowDataTypeInformation, logicalTypes),
-          JdbcOutputFormat.RecordExtractor.identity());
+          JdbcBatchingOutputFormat.RecordExtractor.identity());
     } else {
       // append only query
-      boolean bulkLoadEnable = dmlOptions.isBulkLoadEnable();
-      String sql;
-      if (bulkLoadEnable) {
-        Optional<String> bulkLoadStatement =
-            dmlOptions
-                .getDialect()
-                .getBulkLoadStatement(
-                    dmlOptions.getSchemaName(),
-                    dmlOptions.getTableName(),
-                    dmlOptions.getFieldNames(),
-                    null);
-        sql =
-            bulkLoadStatement.orElseGet(
-                () ->
-                    dmlOptions
-                        .getDialect()
-                        .getInsertIntoStatement(
-                            dmlOptions.getSchemaName(),
-                            dmlOptions.getTableName(),
-                            dmlOptions.getFieldNames()));
-      } else {
-        sql =
-            dmlOptions
-                .getDialect()
-                .getInsertIntoStatement(
-                    dmlOptions.getSchemaName(),
-                    dmlOptions.getTableName(),
-                    dmlOptions.getFieldNames());
-      }
-      return new JdbcOutputFormat<>(
+      final String sql =
+          dmlOptions
+              .getDialect()
+              .getInsertIntoStatement(
+                  dmlOptions.getSchemaName(),
+                  dmlOptions.getTableName(),
+                  dmlOptions.getFieldNames());
+      return new JdbcBatchingOutputFormat<>(
           new SimpleJdbcConnectionProvider(jdbcOptions),
           executionOptions,
           ctx ->
@@ -145,7 +120,7 @@ public class JdbcOutputFormatBuilder implements Serializable {
                   sql,
                   rowDataTypeInformation,
                   dmlOptions.isInvertBitTypeData()),
-          JdbcOutputFormat.RecordExtractor.identity());
+          JdbcBatchingOutputFormat.RecordExtractor.identity());
     }
   }
 
@@ -157,6 +132,7 @@ public class JdbcOutputFormatBuilder implements Serializable {
     checkArgument(opt.getKeyFields().isPresent());
     JdbcDialect dialect = opt.getDialect();
     String tableName = opt.getTableName();
+    String schemaName = opt.getSchemaName();
     String[] pkNames = opt.getKeyFields().get();
     int[] pkFields =
         Arrays.stream(pkNames).mapToInt(Arrays.asList(opt.getFieldNames())::indexOf).toArray();
@@ -172,7 +148,7 @@ public class JdbcOutputFormatBuilder implements Serializable {
     return new TableBufferReducedStatementExecutor(
         createUpsertRowExecutor(
             dialect,
-            opt.getSchemaName(),
+            schemaName,
             tableName,
             opt.getFieldNames(),
             fieldTypes,

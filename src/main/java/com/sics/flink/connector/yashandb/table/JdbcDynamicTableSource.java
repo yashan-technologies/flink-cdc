@@ -19,41 +19,20 @@
 package com.sics.flink.connector.yashandb.table;
 
 import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
-import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
-import com.sics.flink.connector.yashandb.split.CompositeJdbcParameterValuesProvider;
-import com.sics.flink.connector.yashandb.split.JdbcGenericParameterValuesProvider;
 import com.sics.flink.connector.yashandb.split.JdbcNumericBetweenParametersProvider;
-import com.sics.flink.connector.yashandb.split.JdbcParameterValuesProvider;
-import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.stream.Collectors;
-import javax.annotation.Nullable;
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.flink.annotation.Internal;
-import org.apache.flink.configuration.ReadableConfig;
+import org.apache.flink.table.api.TableSchema;
 import org.apache.flink.table.connector.ChangelogMode;
-import org.apache.flink.table.connector.Projection;
-import org.apache.flink.table.connector.source.DynamicTableSource;
-import org.apache.flink.table.connector.source.InputFormatProvider;
-import org.apache.flink.table.connector.source.LookupTableSource;
-import org.apache.flink.table.connector.source.ScanTableSource;
-import org.apache.flink.table.connector.source.TableFunctionProvider;
-import org.apache.flink.table.connector.source.abilities.SupportsFilterPushDown;
+import org.apache.flink.table.connector.source.*;
 import org.apache.flink.table.connector.source.abilities.SupportsLimitPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsProjectionPushDown;
-import org.apache.flink.table.expressions.CallExpression;
-import org.apache.flink.table.expressions.ResolvedExpression;
-import org.apache.flink.table.types.DataType;
 import org.apache.flink.table.types.logical.RowType;
+import org.apache.flink.table.utils.TableSchemaUtils;
 import org.apache.flink.util.Preconditions;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /** A {@link DynamicTableSource} for JDBC. */
 @Internal
@@ -61,33 +40,24 @@ public class JdbcDynamicTableSource
     implements ScanTableSource,
         LookupTableSource,
         SupportsProjectionPushDown,
-        SupportsLimitPushDown,
-        SupportsFilterPushDown {
-  private static final Logger LOG = LoggerFactory.getLogger(JdbcDynamicTableSource.class);
+        SupportsLimitPushDown {
 
-  private final InternalJdbcConnectionOptions options;
+  private final JdbcOptions options;
   private final JdbcReadOptions readOptions;
-  private final int lookupMaxRetryTimes;
-  @Nullable private final JdbcLookupOptions lookupOptions;
-  private DataType physicalRowDataType;
+  private final JdbcLookupOptions lookupOptions;
+  private TableSchema physicalSchema;
   private final String dialectName;
   private long limit = -1;
-  private List<String> resolvedPredicates = new ArrayList<>();
-  private Serializable[] pushdownParams = new Serializable[0];
-  private ReadableConfig config;
 
   public JdbcDynamicTableSource(
-      ReadableConfig config,
-      InternalJdbcConnectionOptions options,
+      JdbcOptions options,
       JdbcReadOptions readOptions,
-      @Nullable JdbcLookupOptions cache,
-      DataType physicalRowDataType) {
-    this.config = config;
+      JdbcLookupOptions lookupOptions,
+      TableSchema physicalSchema) {
     this.options = options;
     this.readOptions = readOptions;
-    this.lookupMaxRetryTimes = cache.getMaxRetryTimes();
-    this.lookupOptions = cache;
-    this.physicalRowDataType = physicalRowDataType;
+    this.lookupOptions = lookupOptions;
+    this.physicalSchema = physicalSchema;
     this.dialectName = options.getDialect().dialectName();
   }
 
@@ -99,15 +69,16 @@ public class JdbcDynamicTableSource
       int[] innerKeyArr = context.getKeys()[i];
       Preconditions.checkArgument(
           innerKeyArr.length == 1, "JDBC only support non-nested look up keys");
-      keyNames[i] = DataType.getFieldNames(physicalRowDataType).get(innerKeyArr[0]);
+      keyNames[i] = physicalSchema.getFieldNames()[innerKeyArr[0]];
     }
-    final RowType rowType = (RowType) physicalRowDataType.getLogicalType();
+    final RowType rowType = (RowType) physicalSchema.toRowDataType().getLogicalType();
+
     return TableFunctionProvider.of(
         new JdbcRowDataLookupFunction(
             options,
             lookupOptions,
-            DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
-            DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
+            physicalSchema.getFieldNames(),
+            physicalSchema.getFieldDataTypes(),
             keyNames,
             rowType));
   }
@@ -130,51 +101,28 @@ public class JdbcDynamicTableSource
         dialect.getSelectFromStatement(
             options.getSchemaName(),
             options.getTableName(),
-            DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
+            physicalSchema.getFieldNames(),
             new String[0]);
-    final List<String> predicates = new ArrayList<String>();
-
     if (readOptions.getPartitionColumnName().isPresent()) {
       long lowerBound = readOptions.getPartitionLowerBound().get();
       long upperBound = readOptions.getPartitionUpperBound().get();
       int numPartitions = readOptions.getNumPartitions().get();
-
-      Serializable[][] allPushdownParams = replicatePushdownParamsForN(numPartitions);
-      JdbcParameterValuesProvider allParams =
-          new CompositeJdbcParameterValuesProvider(
-              new JdbcNumericBetweenParametersProvider(lowerBound, upperBound)
-                  .ofBatchNum(numPartitions),
-              new JdbcGenericParameterValuesProvider(allPushdownParams));
-
-      builder.setParametersProvider(allParams);
-
-      predicates.add(
-          dialect.quoteIdentifier(readOptions.getPartitionColumnName().get()) + " BETWEEN ? AND ?");
-    } else {
       builder.setParametersProvider(
-          new JdbcGenericParameterValuesProvider(replicatePushdownParamsForN(1)));
+          new JdbcNumericBetweenParametersProvider(lowerBound, upperBound)
+              .ofBatchNum(numPartitions));
+      query +=
+          " WHERE "
+              + dialect.quoteIdentifier(readOptions.getPartitionColumnName().get())
+              + " BETWEEN ? AND ?";
     }
-
-    predicates.addAll(this.resolvedPredicates);
-
-    if (predicates.size() > 0) {
-      String joinedConditions =
-          predicates.stream()
-              .map(pred -> String.format("(%s)", pred))
-              .collect(Collectors.joining(" AND "));
-      query += " WHERE " + joinedConditions;
-    }
-
     if (limit >= 0) {
       query = String.format("%s %s", query, dialect.getLimitClause(limit));
     }
-
-    LOG.debug("Query generated for JDBC scan: " + query);
-
     builder.setQuery(query);
-    final RowType rowType = (RowType) physicalRowDataType.getLogicalType();
+    final RowType rowType = (RowType) physicalSchema.toRowDataType().getLogicalType();
     builder.setRowConverter(dialect.getRowConverter(rowType));
-    builder.setRowDataTypeInfo(runtimeProviderContext.createTypeInformation(physicalRowDataType));
+    builder.setRowDataTypeInfo(
+        runtimeProviderContext.createTypeInformation(physicalSchema.toRowDataType()));
 
     return InputFormatProvider.of(builder.build());
   }
@@ -191,18 +139,13 @@ public class JdbcDynamicTableSource
   }
 
   @Override
-  public void applyProjection(int[][] projectedFields, DataType producedDataType) {
-    this.physicalRowDataType = Projection.of(projectedFields).project(physicalRowDataType);
+  public void applyProjection(int[][] projectedFields) {
+    this.physicalSchema = TableSchemaUtils.projectSchema(physicalSchema, projectedFields);
   }
 
   @Override
   public DynamicTableSource copy() {
-    JdbcDynamicTableSource newSource =
-        new JdbcDynamicTableSource(
-            config, options, readOptions, lookupOptions, physicalRowDataType);
-    newSource.resolvedPredicates = new ArrayList<>(this.resolvedPredicates);
-    newSource.pushdownParams = Arrays.copyOf(this.pushdownParams, this.pushdownParams.length);
-    return newSource;
+    return new JdbcDynamicTableSource(options, readOptions, lookupOptions, physicalSchema);
   }
 
   @Override
@@ -221,69 +164,19 @@ public class JdbcDynamicTableSource
     JdbcDynamicTableSource that = (JdbcDynamicTableSource) o;
     return Objects.equals(options, that.options)
         && Objects.equals(readOptions, that.readOptions)
-        && Objects.equals(lookupMaxRetryTimes, that.lookupMaxRetryTimes)
         && Objects.equals(lookupOptions, that.lookupOptions)
-        && Objects.equals(physicalRowDataType, that.physicalRowDataType)
+        && Objects.equals(physicalSchema, that.physicalSchema)
         && Objects.equals(dialectName, that.dialectName)
-        && Objects.equals(limit, that.limit)
-        && Objects.equals(resolvedPredicates, that.resolvedPredicates)
-        && Arrays.deepEquals(pushdownParams, that.pushdownParams);
+        && Objects.equals(limit, that.limit);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(
-        options,
-        readOptions,
-        lookupMaxRetryTimes,
-        lookupOptions,
-        physicalRowDataType,
-        dialectName,
-        limit,
-        resolvedPredicates,
-        pushdownParams);
+    return Objects.hash(options, readOptions, lookupOptions, physicalSchema, dialectName, limit);
   }
 
   @Override
   public void applyLimit(long limit) {
     this.limit = limit;
-  }
-
-  @Override
-  public Result applyFilters(List<ResolvedExpression> filters) {
-    List<ResolvedExpression> acceptedFilters = new ArrayList<>();
-    List<ResolvedExpression> remainingFilters = new ArrayList<>();
-
-    for (ResolvedExpression filter : filters) {
-      Optional<ParameterizedPredicate> simplePredicate = parseFilterToPredicate(filter);
-      if (simplePredicate.isPresent()) {
-        acceptedFilters.add(filter);
-        ParameterizedPredicate pred = simplePredicate.get();
-        this.pushdownParams = ArrayUtils.addAll(this.pushdownParams, pred.getParameters());
-        this.resolvedPredicates.add(pred.getPredicate());
-      } else {
-        remainingFilters.add(filter);
-      }
-    }
-
-    return Result.of(acceptedFilters, remainingFilters);
-  }
-
-  private Optional<ParameterizedPredicate> parseFilterToPredicate(ResolvedExpression filter) {
-    if (filter instanceof CallExpression) {
-      CallExpression callExp = (CallExpression) filter;
-      return callExp.accept(
-          new JdbcFilterPushdownPreparedStatementVisitor(
-              this.options.getDialect()::quoteIdentifier));
-    }
-    return Optional.empty();
-  }
-
-  private Serializable[][] replicatePushdownParamsForN(int n) {
-    Serializable[][] allPushdownParams = new Serializable[n][pushdownParams.length];
-    for (int i = 0; i < n; i++) {
-      allPushdownParams[i] = this.pushdownParams;
-    }
-    return allPushdownParams;
   }
 }

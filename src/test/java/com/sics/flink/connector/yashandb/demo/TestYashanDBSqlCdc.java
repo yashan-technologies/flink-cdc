@@ -7,7 +7,10 @@ import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
 public class TestYashanDBSqlCdc {
   public static void main(String[] args) {
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-    EnvironmentSettings settings = EnvironmentSettings.inStreamingMode().newInstance().build();
+    org.apache.flink.configuration.Configuration configuration =
+        new org.apache.flink.configuration.Configuration();
+    configuration.setString("execution.runtime-mode", "streaming");
+    EnvironmentSettings settings = EnvironmentSettings.fromConfiguration(configuration);
     env.enableCheckpointing(3000);
     StreamTableEnvironment tableEnvironment = StreamTableEnvironment.create(env, settings);
     //    tableEnvironment.executeSql(
@@ -26,18 +29,18 @@ public class TestYashanDBSqlCdc {
     //            + "     'table-name' = 'TAB01');\n");
     tableEnvironment.executeSql(
         "CREATE TABLE SOURCE_TAB01 (\n"
-            + "     ID INT NOT NULL,\n"
-            + "     STR STRING,\n"
+            + "     ID DECIMAL NOT NULL,\n"
+            + "     COLUMN1 STRING,\n"
             + "     PRIMARY KEY(ID) NOT ENFORCED\n"
             + "     ) WITH (\n"
             + "     'connector' = 'yashandb-cdc',\n"
-            + "     'hostname' = '192.168.8.205',\n"
-            + "     'port' = '1688',\n"
-            + "     'username' = 'TEST',\n"
-            + "     'password' = '123456',\n"
-            + "     'ystream.serverName'='tab10131e2918294',\n"
-            + "     'schema-name' = 'TEST',\n"
-            + "     'table-name' = 'TAB01');");
+            + "     'hostname' = '127.0.0.1',\n"
+            + "     'port' = '11688',\n"
+            + "     'username' = 'CDC',\n"
+            + "     'password' = 'YashanDB@123',\n"
+            + "     'ystream.serverName'='cdc',\n"
+            + "     'schema-name' = 'CDC',\n"
+            + "     'table-name' = 'TEST')");
     //    tableEnvironment.executeSql(
     //        "      create table Y_TEST6(\n"
     //            + "\tID DECIMAL ,\n"

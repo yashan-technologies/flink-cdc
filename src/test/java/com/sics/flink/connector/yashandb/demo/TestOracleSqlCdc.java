@@ -8,7 +8,10 @@ import org.apache.flink.table.api.bridge.java.StreamTableEnvironment;
 public class TestOracleSqlCdc {
   public static void main(String[] args) {
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-    EnvironmentSettings settings = EnvironmentSettings.inStreamingMode().newInstance().build();
+    org.apache.flink.configuration.Configuration configuration =
+        new org.apache.flink.configuration.Configuration();
+    configuration.setString("execution.runtime-mode", "streaming");
+    EnvironmentSettings settings = EnvironmentSettings.fromConfiguration(configuration);
     env.enableCheckpointing(3000);
     StreamTableEnvironment tableEnvironment = StreamTableEnvironment.create(env, settings);
     tableEnvironment.executeSql(

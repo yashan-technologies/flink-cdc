@@ -36,10 +36,11 @@ import org.slf4j.LoggerFactory;
  */
 public final class TableBufferedStatementExecutor implements JdbcBatchStatementExecutor<RowData> {
 
+  private static final Logger LOG = LoggerFactory.getLogger(TableBufferedStatementExecutor.class);
+
   private final JdbcBatchStatementExecutor<RowData> statementExecutor;
   private final Function<RowData, RowData> valueTransform;
   private final List<RowData> buffer = new ArrayList<>();
-  private static final Logger LOG = LoggerFactory.getLogger(TableBufferedStatementExecutor.class);
 
   public TableBufferedStatementExecutor(
       JdbcBatchStatementExecutor<RowData> statementExecutor,

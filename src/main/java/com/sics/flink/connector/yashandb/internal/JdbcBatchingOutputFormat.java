@@ -26,14 +26,12 @@ import com.sics.flink.connector.yashandb.JdbcStatementBuilder;
 import com.sics.flink.connector.yashandb.internal.connection.JdbcConnectionProvider;
 import com.sics.flink.connector.yashandb.internal.connection.SimpleJdbcConnectionProvider;
 import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExecutor;
-import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcOptions;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatementImpl;
 import com.sics.flink.connector.yashandb.utils.JdbcUtils;
-import java.io.Flushable;
 import java.io.IOException;
 import java.io.Serializable;
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.concurrent.Executors;
@@ -42,39 +40,20 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 import org.apache.flink.annotation.Internal;
-import org.apache.flink.annotation.VisibleForTesting;
-import org.apache.flink.api.common.ExecutionConfig;
 import org.apache.flink.api.common.functions.RuntimeContext;
-import org.apache.flink.api.common.io.RichOutputFormat;
-import org.apache.flink.api.common.typeinfo.TypeInformation;
-import org.apache.flink.api.common.typeutils.TypeSerializer;
 import org.apache.flink.api.java.tuple.Tuple2;
-import org.apache.flink.api.java.typeutils.InputTypeConfigurable;
-import org.apache.flink.configuration.Configuration;
+import org.apache.flink.runtime.util.ExecutorThreadFactory;
 import org.apache.flink.types.Row;
 import org.apache.flink.util.Preconditions;
-import org.apache.flink.util.concurrent.ExecutorThreadFactory;
-import org.apache.flink.util.function.SerializableFunction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** A JDBC outputFormat that supports batching records before writing records to database. */
 @Internal
-public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExecutor<JdbcIn>>
-    extends RichOutputFormat<In> implements Flushable, InputTypeConfigurable {
-
-  protected final JdbcConnectionProvider connectionProvider;
-  @Nullable private TypeSerializer<In> serializer;
-
-  @Override
-  @SuppressWarnings("unchecked")
-  public void setInputType(TypeInformation<?> type, ExecutionConfig executionConfig) {
-    if (executionConfig.isObjectReuseEnabled()) {
-      this.serializer = (TypeSerializer<In>) type.createSerializer(executionConfig);
-    }
-  }
+public class JdbcBatchingOutputFormat<
+        In, JdbcIn, JdbcExec extends JdbcBatchStatementExecutor<JdbcIn>>
+    extends AbstractJdbcOutputFormat<In> {
 
   /**
    * An interface to extract a value from given argument.
@@ -94,11 +73,11 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
    * @param <T> The type of instance.
    */
   public interface StatementExecutorFactory<T extends JdbcBatchStatementExecutor<?>>
-      extends SerializableFunction<RuntimeContext, T> {}
+      extends Function<RuntimeContext, T>, Serializable {}
 
   private static final long serialVersionUID = 1L;
 
-  private static final Logger LOG = LoggerFactory.getLogger(JdbcOutputFormat.class);
+  private static final Logger LOG = LoggerFactory.getLogger(JdbcBatchingOutputFormat.class);
 
   private final JdbcExecutionOptions executionOptions;
   private final StatementExecutorFactory<JdbcExec> statementExecutorFactory;
@@ -112,19 +91,16 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
   private transient ScheduledFuture<?> scheduledFuture;
   private transient volatile Exception flushException;
 
-  public JdbcOutputFormat(
+  public JdbcBatchingOutputFormat(
       @Nonnull JdbcConnectionProvider connectionProvider,
       @Nonnull JdbcExecutionOptions executionOptions,
       @Nonnull StatementExecutorFactory<JdbcExec> statementExecutorFactory,
       @Nonnull RecordExtractor<In, JdbcIn> recordExtractor) {
-    this.connectionProvider = checkNotNull(connectionProvider);
+    super(connectionProvider);
     this.executionOptions = checkNotNull(executionOptions);
     this.statementExecutorFactory = checkNotNull(statementExecutorFactory);
     this.jdbcRecordExtractor = checkNotNull(recordExtractor);
   }
-
-  @Override
-  public void configure(Configuration parameters) {}
 
   /**
    * Connects to the target database and initializes the prepared statement.
@@ -133,11 +109,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
    */
   @Override
   public void open(int taskNumber, int numTasks) throws IOException {
-    try {
-      connectionProvider.getOrEstablishConnection();
-    } catch (Exception e) {
-      throw new IOException("unable to open JDBC writer", e);
-    }
+    super.open(taskNumber, numTasks);
     jdbcStatementExecutor = createAndOpenStatementExecutor(statementExecutorFactory);
     if (executionOptions.getBatchIntervalMs() != 0 && executionOptions.getBatchSize() != 1) {
       this.scheduler =
@@ -146,7 +118,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
       this.scheduledFuture =
           this.scheduler.scheduleWithFixedDelay(
               () -> {
-                synchronized (JdbcOutputFormat.this) {
+                synchronized (JdbcBatchingOutputFormat.this) {
                   if (!closed) {
                     try {
                       flush();
@@ -166,8 +138,6 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
       StatementExecutorFactory<JdbcExec> statementExecutorFactory) throws IOException {
     JdbcExec exec = statementExecutorFactory.apply(getRuntimeContext());
     try {
-      // bulk load not auto commit.
-      connectionProvider.getConnection().setAutoCommit(false);
       exec.prepareStatements(connectionProvider.getConnection());
     } catch (SQLException e) {
       throw new IOException("unable to open JDBC writer", e);
@@ -186,8 +156,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
     checkFlushException();
 
     try {
-      In recordCopy = copyIfNecessary(record);
-      addToBatch(record, jdbcRecordExtractor.apply(recordCopy));
+      addToBatch(record, jdbcRecordExtractor.apply(record));
       batchCount++;
       if (executionOptions.getBatchSize() > 0 && batchCount >= executionOptions.getBatchSize()) {
         flush();
@@ -197,10 +166,6 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
     }
   }
 
-  private In copyIfNecessary(In record) {
-    return serializer == null ? record : serializer.copy(record);
-  }
-
   protected void addToBatch(In original, JdbcIn extracted) throws SQLException {
     jdbcStatementExecutor.addToBatch(extracted);
   }
@@ -208,7 +173,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
   @Override
   public synchronized void flush() throws IOException {
     checkFlushException();
-    long start = System.currentTimeMillis();
+
     for (int i = 0; i <= executionOptions.getMaxRetries(); i++) {
       try {
         attemptFlush();
@@ -234,11 +199,6 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
           throw new IOException("unable to flush; interrupted while doing another attempt", e);
         }
       }
-    }
-    try {
-      connectionProvider.getConnection().commit();
-    } catch (SQLException e) {
-      throw new RuntimeException(e);
     }
   }
 
@@ -274,7 +234,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
         LOG.warn("Close JDBC writer failed.", e);
       }
     }
-    connectionProvider.closeConnection();
+    super.close();
     checkFlushException();
   }
 
@@ -282,16 +242,16 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
     return new Builder();
   }
 
-  /** Builder for a {@link JdbcOutputFormat}. */
+  /** Builder for a {@link JdbcBatchingOutputFormat}. */
   public static class Builder {
-    private InternalJdbcConnectionOptions options;
+    private JdbcOptions options;
     private String[] fieldNames;
     private String[] keyFields;
     private int[] fieldTypes;
     private JdbcExecutionOptions.Builder executionOptionsBuilder = JdbcExecutionOptions.builder();
 
     /** required, jdbc options. */
-    public Builder setOptions(InternalJdbcConnectionOptions options) {
+    public Builder setOptions(JdbcOptions options) {
       this.options = options;
       return this;
     }
@@ -340,13 +300,13 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
      *
      * @return Configured JdbcUpsertOutputFormat
      */
-    public JdbcOutputFormat<Tuple2<Boolean, Row>, Row, JdbcBatchStatementExecutor<Row>> build() {
+    public JdbcBatchingOutputFormat<Tuple2<Boolean, Row>, Row, JdbcBatchStatementExecutor<Row>>
+        build() {
       checkNotNull(options, "No options supplied.");
       checkNotNull(fieldNames, "No fieldNames supplied.");
       JdbcDmlOptions dml =
           JdbcDmlOptions.builder()
               .withTableName(options.getTableName())
-              .withSchemaName(options.getSchemaName())
               .withDialect(options.getDialect())
               .withFieldNames(fieldNames)
               .withKeyFields(keyFields)
@@ -364,7 +324,7 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
                     .getInsertIntoStatement(
                         dml.getSchemaName(), dml.getTableName(), dml.getFieldNames()),
                 new HashMap<>());
-        return new JdbcOutputFormat<>(
+        return new JdbcBatchingOutputFormat<>(
             new SimpleJdbcConnectionProvider(options),
             executionOptionsBuilder.build(),
             ctx ->
@@ -400,15 +360,5 @@ public class JdbcOutputFormat<In, JdbcIn, JdbcExec extends JdbcBatchStatementExe
         reconnect
             ? connectionProvider.reestablishConnection()
             : connectionProvider.getConnection());
-  }
-
-  /** Returns configured {@code JdbcExecutionOptions}. */
-  public JdbcExecutionOptions getExecutionOptions() {
-    return executionOptions;
-  }
-
-  @VisibleForTesting
-  public Connection getConnection() {
-    return connectionProvider.getConnection();
   }
 }

@@ -26,22 +26,9 @@ import com.sics.flink.connector.yashandb.utils.StatementUtils;
 import com.yashandb.jdbc.YasConnection;
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
-import java.sql.Array;
-import java.sql.Connection;
+import java.sql.*;
 import java.sql.Date;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.sql.Time;
-import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import javax.annotation.Nonnull;
 
 /** Simple implementation of {@link FieldNamedPreparedStatement}. */
@@ -96,7 +83,7 @@ public class FieldNamedPreparedStatementImpl implements FieldNamedPreparedStatem
   @Override
   public void setNull(int fieldIndex, int sqlType) throws SQLException {
     if (indexUDTTypeMap.containsKey(fieldIndex)) {
-      java.sql.Array array =
+      Array array =
           ((YasConnection) statement.getConnection())
               .createArray(this.indexUDTTypeMap.get(fieldIndex), null);
       for (int index : indexMapping[fieldIndex]) {

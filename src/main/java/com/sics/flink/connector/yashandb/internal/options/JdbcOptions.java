@@ -1,0 +1,221 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.sics.flink.connector.yashandb.internal.options;
+
+import static org.apache.flink.util.Preconditions.checkNotNull;
+
+import com.sics.flink.connector.yashandb.JdbcConnectionOptions;
+import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
+import com.sics.flink.connector.yashandb.dialect.JdbcDialectLoader;
+import java.util.Objects;
+import java.util.Optional;
+import javax.annotation.Nullable;
+
+/** Options for the JDBC connector. */
+public class JdbcOptions extends JdbcConnectionOptions {
+
+  private static final long serialVersionUID = 1L;
+
+  private final String tableName;
+  private final String schemaName;
+  private final JdbcDialect dialect;
+  private final @Nullable Integer parallelism;
+
+  private JdbcOptions(
+      String dbURL,
+      String tableName,
+      String schemaName,
+      @Nullable String driverName,
+      @Nullable String username,
+      @Nullable String password,
+      JdbcDialect dialect,
+      @Nullable Integer parallelism,
+      int connectionCheckTimeoutSeconds) {
+    super(dbURL, driverName, username, password, connectionCheckTimeoutSeconds);
+    this.tableName = tableName;
+    this.schemaName = schemaName;
+    this.dialect = dialect;
+    this.parallelism = parallelism;
+  }
+
+  public String getTableName() {
+    return tableName;
+  }
+
+  public String getSchemaName() {
+    return schemaName;
+  }
+
+  public JdbcDialect getDialect() {
+    return dialect;
+  }
+
+  public Integer getParallelism() {
+    return parallelism;
+  }
+
+  public static JdbcOptions.Builder builder() {
+    return new JdbcOptions.Builder();
+  }
+
+  @Override
+  public boolean equals(Object o) {
+    if (o instanceof JdbcOptions) {
+      JdbcOptions options = (JdbcOptions) o;
+      return Objects.equals(url, options.getDbURL())
+          && Objects.equals(tableName, options.tableName)
+          && Objects.equals(schemaName, options.schemaName)
+          && Objects.equals(driverName, options.driverName)
+          && Objects.equals(username, options.username)
+          && Objects.equals(password, options.password)
+          && Objects.equals(dialect.getClass().getName(), options.dialect.getClass().getName())
+          && Objects.equals(parallelism, options.parallelism)
+          && Objects.equals(connectionCheckTimeoutSeconds, options.connectionCheckTimeoutSeconds);
+    } else {
+      return false;
+    }
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(
+        url,
+        tableName,
+        schemaName,
+        driverName,
+        username,
+        password,
+        dialect.getClass().getName(),
+        parallelism,
+        connectionCheckTimeoutSeconds);
+  }
+
+  /** Builder of {@link JdbcOptions}. */
+  public static class Builder {
+    private ClassLoader classLoader;
+    private String dbURL;
+    private String tableName;
+    private String schemaName;
+    private String driverName;
+    private String username;
+    private String password;
+    private JdbcDialect dialect;
+    private Integer parallelism;
+    private int connectionCheckTimeoutSeconds = 60;
+
+    /**
+     * optional, specifies the classloader to use in the planner for load the class in user jar.
+     *
+     * <p>By default, this is configured using {@code
+     * Thread.currentThread().getContextClassLoader()}.
+     *
+     * <p>Modify the {@link ClassLoader} only if you know what you're doing.
+     */
+    public JdbcOptions.Builder setClassLoader(ClassLoader classLoader) {
+      this.classLoader = classLoader;
+      return this;
+    }
+
+    /** required, table name. */
+    public JdbcOptions.Builder setTableName(String tableName) {
+      this.tableName = tableName;
+      return this;
+    }
+
+    /** required, schema name. */
+    public JdbcOptions.Builder setSchemaName(String schemaName) {
+      this.schemaName = schemaName;
+      return this;
+    }
+
+    /** optional, user name. */
+    public JdbcOptions.Builder setUsername(String username) {
+      this.username = username;
+      return this;
+    }
+
+    /** optional, password. */
+    public JdbcOptions.Builder setPassword(String password) {
+      this.password = password;
+      return this;
+    }
+
+    /** optional, connectionCheckTimeoutSeconds. */
+    public JdbcOptions.Builder setConnectionCheckTimeoutSeconds(int connectionCheckTimeoutSeconds) {
+      this.connectionCheckTimeoutSeconds = connectionCheckTimeoutSeconds;
+      return this;
+    }
+
+    /**
+     * optional, driver name, dialect has a default driver name, See {@link
+     * JdbcDialect#defaultDriverName}.
+     */
+    public JdbcOptions.Builder setDriverName(String driverName) {
+      this.driverName = driverName;
+      return this;
+    }
+
+    /** required, JDBC DB url. */
+    public JdbcOptions.Builder setDBUrl(String dbURL) {
+      this.dbURL = dbURL;
+      return this;
+    }
+
+    /**
+     * optional, Handle the SQL dialect of jdbc driver. If not set, it will be infer by {@link
+     * JdbcDialectLoader#load} from DB url.
+     */
+    public JdbcOptions.Builder setDialect(JdbcDialect dialect) {
+      this.dialect = dialect;
+      return this;
+    }
+
+    public JdbcOptions.Builder setParallelism(Integer parallelism) {
+      this.parallelism = parallelism;
+      return this;
+    }
+
+    public JdbcOptions build() {
+      checkNotNull(dbURL, "No dbURL supplied.");
+      checkNotNull(tableName, "No tableName supplied.");
+      if (this.dialect == null) {
+        if (classLoader == null) {
+          classLoader = Thread.currentThread().getContextClassLoader();
+        }
+        this.dialect = JdbcDialectLoader.load(dbURL, classLoader);
+      }
+      if (this.driverName == null) {
+        Optional<String> optional = dialect.defaultDriverName();
+        this.driverName =
+            optional.orElseThrow(() -> new NullPointerException("No driverName supplied."));
+      }
+
+      return new JdbcOptions(
+          dialect.appendDefaultUrlProperties(dbURL),
+          tableName,
+          schemaName,
+          driverName,
+          username,
+          password,
+          dialect,
+          parallelism,
+          connectionCheckTimeoutSeconds);
+    }
+  }
+}

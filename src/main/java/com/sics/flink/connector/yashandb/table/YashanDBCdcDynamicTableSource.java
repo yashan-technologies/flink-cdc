@@ -18,46 +18,25 @@
 
 package com.sics.flink.connector.yashandb.table;
 
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.CONNECT_TIMEOUT;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.HOSTNAME;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.MAX_QUEUE_SIZE;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.PORT;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_FETCH_SIZE;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_INCREMENTAL_SNAPSHOT_CHUNK_KEY_COLUMN;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_INCREMENTAL_SNAPSHOT_CHUNK_SIZE;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SCAN_STARTUP_MODE;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SPLIT_KEY_EVEN_DISTRIBUTION_FACTOR_LOWER_BOUND;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.SPLIT_KEY_EVEN_DISTRIBUTION_FACTOR_UPPER_BOUND;
-import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.YSTREAM_SERVER_NAME;
+import static com.sics.flink.connector.yashandb.table.JdbcConnectorOptions.*;
 
 import com.sics.flink.connector.yashandb.config.StartupOptions;
-import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
-import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
-import com.sics.flink.connector.yashandb.internal.options.JdbcReadOptions;
-import com.sics.flink.connector.yashandb.internal.options.YstreamOptions;
+import com.sics.flink.connector.yashandb.internal.options.*;
 import com.sics.flink.connector.yashandb.source.YashanDBIncrementalSource;
 import com.sics.flink.connector.yashandb.source.YashanDBSourceBuilder;
 import com.sics.flink.connector.yashandb.source.cdc.deserialization.RowDataYstreamDeserializeSchema;
 import com.sics.flink.connector.yashandb.source.cdc.deserialization.YstreamDeserializationSchema;
 import java.io.Serializable;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import javax.annotation.Nullable;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
 import org.apache.flink.configuration.ReadableConfig;
+import org.apache.flink.table.api.TableSchema;
 import org.apache.flink.table.api.ValidationException;
 import org.apache.flink.table.connector.ChangelogMode;
-import org.apache.flink.table.connector.Projection;
-import org.apache.flink.table.connector.source.DynamicTableSource;
-import org.apache.flink.table.connector.source.LookupTableSource;
-import org.apache.flink.table.connector.source.ScanTableSource;
-import org.apache.flink.table.connector.source.SourceProvider;
-import org.apache.flink.table.connector.source.TableFunctionProvider;
+import org.apache.flink.table.connector.source.*;
 import org.apache.flink.table.connector.source.abilities.SupportsFilterPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsLimitPushDown;
 import org.apache.flink.table.connector.source.abilities.SupportsProjectionPushDown;
@@ -66,6 +45,7 @@ import org.apache.flink.table.expressions.CallExpression;
 import org.apache.flink.table.expressions.ResolvedExpression;
 import org.apache.flink.table.types.DataType;
 import org.apache.flink.table.types.logical.RowType;
+import org.apache.flink.table.utils.TableSchemaUtils;
 import org.apache.flink.util.Preconditions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,10 +60,11 @@ public class YashanDBCdcDynamicTableSource
         SupportsFilterPushDown {
   private static final Logger LOG = LoggerFactory.getLogger(YashanDBCdcDynamicTableSource.class);
 
-  private final InternalJdbcConnectionOptions options;
+  private final JdbcOptions options;
   private final JdbcReadOptions readOptions;
   @Nullable private final JdbcLookupOptions cache;
   private DataType physicalRowDataType;
+  private TableSchema physicalSchema;
   private final String dialectName;
   private long limit = -1;
   private List<String> resolvedPredicates = new ArrayList<>();
@@ -92,16 +73,18 @@ public class YashanDBCdcDynamicTableSource
 
   public YashanDBCdcDynamicTableSource(
       ReadableConfig config,
-      InternalJdbcConnectionOptions options,
+      JdbcOptions options,
       JdbcReadOptions readOptions,
       @Nullable JdbcLookupOptions cache,
-      DataType physicalRowDataType) {
+      DataType physicalRowDataType,
+      TableSchema physicalSchema) {
     this.config = config;
     this.options = options;
     this.readOptions = readOptions;
     this.cache = cache;
     this.physicalRowDataType = physicalRowDataType;
     this.dialectName = options.getDialect().dialectName();
+    this.physicalSchema = physicalSchema;
   }
 
   @Override
@@ -112,7 +95,7 @@ public class YashanDBCdcDynamicTableSource
       int[] innerKeyArr = context.getKeys()[i];
       Preconditions.checkArgument(
           innerKeyArr.length == 1, "JDBC only support non-nested look up keys");
-      keyNames[i] = DataType.getFieldNames(physicalRowDataType).get(innerKeyArr[0]);
+      keyNames[i] = physicalSchema.getFieldNames()[innerKeyArr[0]];
     }
     final RowType rowType = (RowType) physicalRowDataType.getLogicalType();
 
@@ -120,8 +103,8 @@ public class YashanDBCdcDynamicTableSource
         new JdbcRowDataLookupFunction(
             options,
             cache,
-            DataType.getFieldNames(physicalRowDataType).toArray(new String[0]),
-            DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]),
+            physicalSchema.getFieldNames(),
+            physicalSchema.getFieldDataTypes(),
             keyNames,
             rowType));
   }
@@ -206,14 +189,15 @@ public class YashanDBCdcDynamicTableSource
   }
 
   @Override
-  public void applyProjection(int[][] projectedFields, DataType producedDataType) {
-    this.physicalRowDataType = Projection.of(projectedFields).project(physicalRowDataType);
+  public void applyProjection(int[][] projectedFields) {
+    this.physicalSchema = TableSchemaUtils.projectSchema(physicalSchema, projectedFields);
   }
 
   @Override
   public DynamicTableSource copy() {
     YashanDBCdcDynamicTableSource newSource =
-        new YashanDBCdcDynamicTableSource(config, options, readOptions, cache, physicalRowDataType);
+        new YashanDBCdcDynamicTableSource(
+            config, options, readOptions, cache, physicalRowDataType, physicalSchema);
     newSource.resolvedPredicates = new ArrayList<>(this.resolvedPredicates);
     newSource.pushdownParams = Arrays.copyOf(this.pushdownParams, this.pushdownParams.length);
     return newSource;

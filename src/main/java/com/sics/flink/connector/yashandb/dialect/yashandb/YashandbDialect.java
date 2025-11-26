@@ -189,6 +189,11 @@ public class YashandbDialect extends AbstractDialect {
   }
 
   @Override
+  public boolean canHandle(String url) {
+    return url.startsWith("jdbc:yasdb:");
+  }
+
+  @Override
   public Optional<Range> decimalPrecisionRange() {
     return Optional.of(Range.of(MIN_DECIMAL_PRECISION, MAX_DECIMAL_PRECISION));
   }

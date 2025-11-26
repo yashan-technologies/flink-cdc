@@ -17,6 +17,7 @@
 
 package com.sics.flink.connector.yashandb.xa;
 
+import com.sics.flink.connector.yashandb.xa.XaFacade.TransientXaException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -53,7 +54,7 @@ class XaGroupOpsImpl implements XaGroupOps {
       try {
         xaFacade.commit(x.xid, x.restored);
         result.succeeded(x);
-      } catch (XaFacade.TransientXaException e) {
+      } catch (TransientXaException e) {
         result.failedTransiently(x.withAttemptsIncremented(), e);
       } catch (Exception e) {
         result.failed(x, e);
@@ -87,7 +88,7 @@ class XaGroupOpsImpl implements XaGroupOps {
       try {
         xaFacade.failAndRollback(x);
         result.succeeded(x);
-      } catch (XaFacade.TransientXaException e) {
+      } catch (TransientXaException e) {
         LOG.info("unable to fail/rollback transaction, xid={}: {}", x, e.getMessage());
         result.failedTransiently(x, e);
       } catch (Exception e) {

@@ -37,16 +37,15 @@ import org.slf4j.LoggerFactory;
 public final class TableBufferReducedStatementExecutor
     implements JdbcBatchStatementExecutor<RowData> {
 
-  //    use TableSimpleStatementExecutor
+  private static final Logger LOG =
+      LoggerFactory.getLogger(TableBufferReducedStatementExecutor.class);
+
   private final JdbcBatchStatementExecutor<RowData> upsertExecutor;
-  // use TableSimpleStatementExecutor
   private final JdbcBatchStatementExecutor<RowData> deleteExecutor;
   private final Function<RowData, RowData> keyExtractor;
   private final Function<RowData, RowData> valueTransform;
   // the mapping is [KEY, <+/-, VALUE>]
   private final Map<RowData, Tuple2<Boolean, RowData>> reduceBuffer = new HashMap<>();
-  private static final Logger LOG =
-      LoggerFactory.getLogger(TableBufferReducedStatementExecutor.class);
 
   public TableBufferReducedStatementExecutor(
       JdbcBatchStatementExecutor<RowData> upsertExecutor,
@@ -105,8 +104,8 @@ public final class TableBufferReducedStatementExecutor
         upsertSize++;
         upsertExecutor.addToBatch(entry.getValue().f1);
       } else {
-        // delete by key
         deleteSize++;
+        // delete by key
         deleteExecutor.addToBatch(entry.getKey());
       }
     }

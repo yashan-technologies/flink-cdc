@@ -8,6 +8,7 @@ YashanDB CDC连接器允许从YashanDB数据库读取快照数据和增量数据
 | ----------------- | ------------------- | ---------------------------------- | ---------------------------------------- | ------------- |
 | 1.1.0             | 1.15                | 支持YashanDB YStream的YashanDB版本 | 支持YashanDB YStream的YashanDB Jdbc 版本 | jdk11以及以上 |
 | 1.2.0             | 1.16,1.17,1.18,1.19 | 支持YashanDB YStream的YashanDB版本 | 支持YashanDB YStream的YashanDB Jdbc 版本 | jdk11以及以上 |
+| 1.3.0             | 1.13                | 支持YashanDB YStream的YashanDB版本       | 支持YashanDB YStream的YashanDB Jdbc 版本         | jdk11以及以上     |
 
 
 

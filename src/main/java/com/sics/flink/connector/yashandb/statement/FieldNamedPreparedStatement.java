@@ -19,14 +19,7 @@
 package com.sics.flink.connector.yashandb.statement;
 
 import java.math.BigDecimal;
-import java.sql.Array;
-import java.sql.Connection;
-import java.sql.Date;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Time;
-import java.sql.Timestamp;
+import java.sql.*;
 import java.util.Map;
 import org.apache.flink.annotation.PublicEvolving;
 

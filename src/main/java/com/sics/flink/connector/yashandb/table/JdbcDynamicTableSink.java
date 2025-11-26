@@ -22,48 +22,47 @@ import static org.apache.flink.util.Preconditions.checkState;
 
 import com.sics.flink.connector.yashandb.JdbcExecutionOptions;
 import com.sics.flink.connector.yashandb.internal.GenericJdbcSinkFunction;
-import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcOptions;
 import java.util.Objects;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
+import org.apache.flink.table.api.TableSchema;
 import org.apache.flink.table.connector.ChangelogMode;
 import org.apache.flink.table.connector.sink.DynamicTableSink;
 import org.apache.flink.table.connector.sink.SinkFunctionProvider;
 import org.apache.flink.table.data.RowData;
-import org.apache.flink.table.types.DataType;
 import org.apache.flink.types.RowKind;
 
 /** A {@link DynamicTableSink} for JDBC. */
 @Internal
 public class JdbcDynamicTableSink implements DynamicTableSink {
 
-  private final InternalJdbcConnectionOptions jdbcOptions;
+  private final JdbcOptions jdbcOptions;
   private final JdbcExecutionOptions executionOptions;
   private final JdbcDmlOptions dmlOptions;
-  private final DataType physicalRowDataType;
+  private final TableSchema tableSchema;
   private final String dialectName;
 
   public JdbcDynamicTableSink(
-      InternalJdbcConnectionOptions jdbcOptions,
+      JdbcOptions jdbcOptions,
       JdbcExecutionOptions executionOptions,
       JdbcDmlOptions dmlOptions,
-      DataType physicalRowDataType) {
+      TableSchema tableSchema) {
     this.jdbcOptions = jdbcOptions;
     this.executionOptions = executionOptions;
     this.dmlOptions = dmlOptions;
-    this.physicalRowDataType = physicalRowDataType;
+    this.tableSchema = tableSchema;
     this.dialectName = dmlOptions.getDialect().dialectName();
   }
 
   @Override
   public ChangelogMode getChangelogMode(ChangelogMode requestedMode) {
-    //            validatePrimaryKey(requestedMode);
+    validatePrimaryKey(requestedMode);
     return ChangelogMode.newBuilder()
         .addContainedKind(RowKind.INSERT)
         .addContainedKind(RowKind.DELETE)
         .addContainedKind(RowKind.UPDATE_AFTER)
-        .addContainedKind(RowKind.UPDATE_BEFORE)
         .build();
   }
 
@@ -76,22 +75,21 @@ public class JdbcDynamicTableSink implements DynamicTableSink {
   @Override
   public SinkRuntimeProvider getSinkRuntimeProvider(Context context) {
     final TypeInformation<RowData> rowDataTypeInformation =
-        context.createTypeInformation(physicalRowDataType);
-    final JdbcOutputFormatBuilder builder = new JdbcOutputFormatBuilder();
+        context.createTypeInformation(tableSchema.toRowDataType());
+    final JdbcDynamicOutputFormatBuilder builder = new JdbcDynamicOutputFormatBuilder();
 
     builder.setJdbcOptions(jdbcOptions);
     builder.setJdbcDmlOptions(dmlOptions);
     builder.setJdbcExecutionOptions(executionOptions);
     builder.setRowDataTypeInfo(rowDataTypeInformation);
-    builder.setFieldDataTypes(
-        DataType.getFieldDataTypes(physicalRowDataType).toArray(new DataType[0]));
+    builder.setFieldDataTypes(tableSchema.getFieldDataTypes());
     return SinkFunctionProvider.of(
         new GenericJdbcSinkFunction<>(builder.build()), jdbcOptions.getParallelism());
   }
 
   @Override
   public DynamicTableSink copy() {
-    return new JdbcDynamicTableSink(jdbcOptions, executionOptions, dmlOptions, physicalRowDataType);
+    return new JdbcDynamicTableSink(jdbcOptions, executionOptions, dmlOptions, tableSchema);
   }
 
   @Override
@@ -111,13 +109,12 @@ public class JdbcDynamicTableSink implements DynamicTableSink {
     return Objects.equals(jdbcOptions, that.jdbcOptions)
         && Objects.equals(executionOptions, that.executionOptions)
         && Objects.equals(dmlOptions, that.dmlOptions)
-        && Objects.equals(physicalRowDataType, that.physicalRowDataType)
+        && Objects.equals(tableSchema, that.tableSchema)
         && Objects.equals(dialectName, that.dialectName);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(
-        jdbcOptions, executionOptions, dmlOptions, physicalRowDataType, dialectName);
+    return Objects.hash(jdbcOptions, executionOptions, dmlOptions, tableSchema, dialectName);
   }
 }

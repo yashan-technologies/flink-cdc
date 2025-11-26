@@ -1,11 +1,7 @@
 package com.sics.flink.connector.yashandb.source.cdc.assigner.state;
 
 import com.sics.flink.connector.yashandb.source.SourceSplitSerializer;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
+import java.io.*;
 import org.apache.flink.core.io.SimpleVersionedSerializer;
 
 /** 序列化暂停的split的状态。 */

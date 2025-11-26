@@ -25,8 +25,8 @@ import com.sics.flink.connector.yashandb.converter.JdbcRowConverter;
 import com.sics.flink.connector.yashandb.dialect.JdbcDialect;
 import com.sics.flink.connector.yashandb.internal.connection.JdbcConnectionProvider;
 import com.sics.flink.connector.yashandb.internal.connection.SimpleJdbcConnectionProvider;
-import com.sics.flink.connector.yashandb.internal.options.InternalJdbcConnectionOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcLookupOptions;
+import com.sics.flink.connector.yashandb.internal.options.JdbcOptions;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatement;
 import java.io.IOException;
 import java.sql.Connection;
@@ -38,8 +38,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.apache.flink.annotation.Internal;
 import org.apache.flink.annotation.VisibleForTesting;
-import org.apache.flink.shaded.guava30.com.google.common.cache.Cache;
-import org.apache.flink.shaded.guava30.com.google.common.cache.CacheBuilder;
+import org.apache.flink.shaded.guava18.com.google.common.cache.Cache;
+import org.apache.flink.shaded.guava18.com.google.common.cache.CacheBuilder;
 import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.table.functions.FunctionContext;
@@ -74,7 +74,7 @@ public class JdbcRowDataLookupFunction extends TableFunction<RowData> {
   private final boolean cacheMissingKey;
 
   public JdbcRowDataLookupFunction(
-      InternalJdbcConnectionOptions options,
+      JdbcOptions options,
       JdbcLookupOptions lookupOptions,
       String[] fieldNames,
       DataType[] fieldTypes,

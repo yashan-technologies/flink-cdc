@@ -34,7 +34,6 @@ import org.apache.flink.table.data.RowData;
  * {@link JdbcBatchStatementExecutor} that provides upsert semantics by updating row if it exists
  * and inserting otherwise. Only used in Table/SQL API.
  */
-@Deprecated
 @Internal
 public final class TableInsertOrUpdateStatementExecutor
     implements JdbcBatchStatementExecutor<RowData> {

@@ -41,8 +41,10 @@ public abstract class BaseTest {
         new Thread(
             () -> {
               StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-              EnvironmentSettings settings =
-                  EnvironmentSettings.inStreamingMode().newInstance().build();
+              org.apache.flink.configuration.Configuration configuration =
+                  new org.apache.flink.configuration.Configuration();
+              configuration.setString("execution.runtime-mode", "streaming");
+              EnvironmentSettings settings = EnvironmentSettings.fromConfiguration(configuration);
               StreamTableEnvironment tableEnvironment =
                   StreamTableEnvironment.create(env, settings);
               List<String> flinkSql;

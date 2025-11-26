@@ -34,7 +34,10 @@ public class LookupTest {
   @Test
   void test() throws SQLException {
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-    EnvironmentSettings settings = EnvironmentSettings.inStreamingMode().newInstance().build();
+    org.apache.flink.configuration.Configuration configuration =
+        new org.apache.flink.configuration.Configuration();
+    configuration.setString("execution.runtime-mode", "streaming");
+    EnvironmentSettings settings = EnvironmentSettings.fromConfiguration(configuration);
     env.enableCheckpointing(3000);
     StreamTableEnvironment tableEnvironment = StreamTableEnvironment.create(env, settings);
 

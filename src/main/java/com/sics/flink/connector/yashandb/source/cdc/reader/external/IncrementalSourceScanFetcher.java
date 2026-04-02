@@ -142,10 +142,14 @@ public class IncrementalSourceScanFetcher implements Fetcher<SourceRecords, Sour
         executorService.shutdown();
         if (!executorService.awaitTermination(READER_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
           LOG.warn("Failed to close the scan fetcher in {} seconds.", READER_CLOSE_TIMEOUT_SECONDS);
+          executorService.shutdownNow();
         }
       }
     } catch (Exception e) {
       LOG.error("Close scan fetcher error", e);
+    } finally {
+      // Ensure hasNextElement is set to false to unblock pollSplitRecords()
+      this.hasNextElement.set(false);
     }
   }
 

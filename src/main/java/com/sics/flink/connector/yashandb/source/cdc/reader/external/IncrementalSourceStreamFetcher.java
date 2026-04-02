@@ -2,6 +2,7 @@ package com.sics.flink.connector.yashandb.source.cdc.reader.external;
 
 import com.sics.flink.connector.yashandb.metadata.TableId;
 import com.sics.flink.connector.yashandb.source.cdc.concurrent.ThreadFactoryBuilder;
+import com.sics.flink.connector.yashandb.source.cdc.reader.IncrementalSourceReaderContext;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
 import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
@@ -10,6 +11,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import javax.annotation.Nullable;
+import org.apache.commons.collections.iterators.ArrayIterator;
 import org.apache.flink.util.FlinkRuntimeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,14 +35,17 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
 
   private static final long READER_CLOSE_TIMEOUT_SECONDS = 30L;
   private Position position;
+  private IncrementalSourceReaderContext sourceReaderContext;
 
-  public IncrementalSourceStreamFetcher(FetchTask.Context taskContext, int subTaskId) {
+  public IncrementalSourceStreamFetcher(
+      FetchTask.Context taskContext, int subTaskId, IncrementalSourceReaderContext context) {
     this.taskContext = taskContext;
     ThreadFactory threadFactory =
         new ThreadFactoryBuilder().setNameFormat("debezium-reader-" + subTaskId).build();
     this.executorService = Executors.newSingleThreadExecutor(threadFactory);
     this.currentTaskRunning = true;
     this.pureStreamPhaseTables = new HashSet<>();
+    this.sourceReaderContext = context;
   }
 
   public void setWatermark(Position position) {
@@ -90,9 +95,9 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
     checkReadException();
     if (currentTaskRunning) {
       SourceRecords event = queue.poll(5, TimeUnit.MILLISECONDS);
-      ;
-      while (event == null && !isFinished()) {
-        event = queue.poll(5, TimeUnit.MILLISECONDS);
+      if (event == null && !isFinished()) {
+        // 修复线程无法回收问题，要返回非空，否则将会导致split读取结束。
+        return new ArrayIterator();
       }
       if (event == null) {
         return null;
@@ -138,10 +143,14 @@ public class IncrementalSourceStreamFetcher implements Fetcher<SourceRecords, So
         if (!executorService.awaitTermination(READER_CLOSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
           LOG.warn(
               "Failed to close the stream fetcher in {} seconds.", READER_CLOSE_TIMEOUT_SECONDS);
+          executorService.shutdownNow();
         }
       }
     } catch (Exception e) {
       LOG.error("Close stream fetcher error", e);
+    } finally {
+      // Ensure currentTaskRunning is set to false to unblock pollSplitRecords()
+      this.currentTaskRunning = false;
     }
   }
 

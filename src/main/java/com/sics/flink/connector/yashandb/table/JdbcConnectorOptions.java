@@ -437,5 +437,13 @@ public class JdbcConnectorOptions {
           .withDescription(
               "ystream服务名，用于启动ystream服务的，请保证该名称在”SELECT SERVER_NAME  FROM \"V_$YSTREAM_SERVER\"“中不会重复。");
 
+  public static final ConfigOption<Boolean> YSTREAM_MANUAL_SERVER =
+      ConfigOptions.key("ystream.manualServer")
+          .booleanType()
+          .defaultValue(true)
+          .withDescription(
+              "是否使用手动模式配置ystream server。默认为true，表示使用用户手动在数据库中配置的ystream server，"
+                  + "项目不会自动创建和删除。设置为false时，项目会自动创建和删除ystream server。");
+
   private JdbcConnectorOptions() {}
 }

@@ -142,6 +142,11 @@ public class YashanDBSourceBuilder<T> {
     return this;
   }
 
+  public YashanDBSourceBuilder<T> ystreamManualServer(boolean ystreamManualServer) {
+    this.configFactory.ystreamManualServer(ystreamManualServer);
+    return this;
+  }
+
   public YashanDBSourceBuilder<T> ystreamOptions(YstreamOptions ystreamOptions) {
     this.configFactory.ystreamOptions(ystreamOptions);
     return this;

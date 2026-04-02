@@ -5,7 +5,7 @@ create table Y_TEST1(
                        ID04 FLOAT,
                         ID05 STRING,PRIMARY KEY(ID01) NOT ENFORCED
 ) with(
-   'connector' = 'yashandb',
+   'connector' = 'yashandb-cdc',
    'url' = '%s',
    'username' = '%s',
    'password' = '%s',

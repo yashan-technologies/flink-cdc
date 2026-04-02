@@ -22,10 +22,20 @@ public class IncrementalSourceReaderContext {
   private volatile String serverName;
   private volatile Position appliedPosition;
 
+  private volatile boolean isRunning = true;
+
   public IncrementalSourceReaderContext(SourceReaderContext sourceReaderContext) {
     this.sourceReaderContext = sourceReaderContext;
     this.isStreamSplitReaderSuspended = false;
     this.hasAssignedStreamSplit = false;
+  }
+
+  public boolean isRunning() {
+    return isRunning;
+  }
+
+  public void setRunning(boolean running) {
+    this.isRunning = running;
   }
 
   public Position getAppliedPosition() {

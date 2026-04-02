@@ -38,6 +38,7 @@ public class YashanDBSourceConfig implements Serializable {
   private String url;
   private final YstreamOptions ystreamOptions;
   private final String ystreamServerName;
+  private final boolean ystreamManualServer;
 
   public YashanDBSourceConfig(
       String driverClassName,
@@ -65,6 +66,7 @@ public class YashanDBSourceConfig implements Serializable {
       boolean isScanNewlyAddedTableEnabled,
       int maxQueueSize,
       String ystreamServerName,
+      boolean ystreamManualServer,
       YstreamOptions ystreamOptions) {
     this.driverClassName = driverClassName;
     this.hostname = hostname;
@@ -77,6 +79,7 @@ public class YashanDBSourceConfig implements Serializable {
     this.fetchSize = fetchSize;
     this.maxQueueSize = maxQueueSize;
     this.ystreamServerName = ystreamServerName;
+    this.ystreamManualServer = ystreamManualServer;
     this.ystreamOptions = ystreamOptions;
     this.url = String.format("jdbc:yasdb://%s:%s/test", hostname, port);
     this.serverTimeZone = serverTimeZone;
@@ -197,6 +200,10 @@ public class YashanDBSourceConfig implements Serializable {
 
   public String getYstreamServerName() {
     return ystreamServerName;
+  }
+
+  public boolean isYstreamManualServer() {
+    return ystreamManualServer;
   }
 
   public String getUrl() {

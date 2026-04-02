@@ -112,22 +112,59 @@ public class YashanDBIncrementalSource<T>
     try (Connection connection = YashanDBQueryUtils.createConnecion(config);
         Statement statement = connection.createStatement()) {
       String ystreamServerName = config.getYstreamServerName();
-      resultSet =
-          statement.executeQuery(
+
+      // 如果是手动模式（ystreamManualServer=true），则检查server是否存在，不存在则抛出异常
+      // 如果是自动模式（ystreamManualServer=false），则删除已存在的server以便重新创建
+      if (config.isYstreamManualServer()) {
+        resultSet =
+            statement.executeQuery(
+                String.format(
+                    "select STATUS from SYS.V_$YSTREAM_SERVER where SERVER_NAME = '%s'",
+                    ystreamServerName));
+        // 检查server是否存在
+        if (!resultSet.next()) {
+          throw new IllegalArgumentException(
               String.format(
-                  "select 1 from SYS.V_$YSTREAM_SERVER where SERVER_NAME = '%s'",
-                  ystreamServerName));
-      // 存在删除该YStream服务
-      if (resultSet.next()) {
-        try {
-          statement.execute(String.format("EXEC DBMS_YSTREAM_ADM.STOP('%s')", ystreamServerName));
-          statement.execute(String.format("EXEC DBMS_YSTREAM_ADM.DROP('%s')", ystreamServerName));
-        } catch (SQLException e) {
-          throw new SQLException(
-              String.format("The ystream server %s stop and deletion failed", ystreamServerName),
-              e);
+                  "The ystream server '%s' does not exist in the database. "
+                      + "Please manually create the YStream server in the database first. "
+                      + "To create a YStream server manually, execute: "
+                      + "EXEC DBMS_YSTREAM_ADM.CREATE('%s', 'username', start_scn); "
+                      + "EXEC DBMS_YSTREAM_ADM.ADD_TABLES('%s', 'table1,table2', 'schema'); "
+                      + "EXEC DBMS_YSTREAM_ADM.START('%s');\n"
+                      + " For detailed documentation, please refer to https://doc.yashandb.com/ecosystem/23.4/zh/Data-Integration/Flink.html#yashandb-cdc.",
+                  ystreamServerName, ystreamServerName, ystreamServerName, ystreamServerName));
+        }
+        // 检查server状态是否是STARTED
+        String status = resultSet.getString("STATUS");
+        if (!"STARTED".equalsIgnoreCase(status)) {
+          throw new IllegalArgumentException(
+              String.format(
+                  "The ystream server '%s' status is '%s', but expected 'STARTED'. "
+                      + "Please start the YStream server first using: "
+                      + "EXEC DBMS_YSTREAM_ADM.START('%s');\n"
+                      + "For detailed documentation, please refer to https://doc.yashandb.com/ecosystem/23.4/zh/Data-Integration/Flink.html#yashandb-cdc.",
+                  ystreamServerName, status, ystreamServerName));
+        }
+      } else {
+        resultSet =
+            statement.executeQuery(
+                String.format(
+                    "select 1 from SYS.V_$YSTREAM_SERVER where SERVER_NAME = '%s'",
+                    ystreamServerName));
+        // 存在删除该YStream服务
+        if (resultSet.next()) {
+          try {
+            statement.execute(String.format("EXEC DBMS_YSTREAM_ADM.STOP('%s')", ystreamServerName));
+            statement.execute(String.format("EXEC DBMS_YSTREAM_ADM.DROP('%s')", ystreamServerName));
+          } catch (SQLException e) {
+            throw new SQLException(
+                String.format("The ystream server %s stop and deletion failed", ystreamServerName),
+                e);
+          }
         }
       }
+
+      // 检查server数量限制
       resultSet = statement.executeQuery("select count(*) from SYS.V_$YSTREAM_SERVER");
       if (resultSet.next()) {
         int size = resultSet.getInt(1);
@@ -177,7 +214,7 @@ public class YashanDBIncrementalSource<T>
     YashanDBEmitRecorder<T> yashanDBEmitRecorder =
         new YashanDBEmitRecorder<>(deserializationSchema);
 
-    return new YashanDBSourceReader(
+    return new YashanDBSourceReader<>(
         elementsQueue,
         splitReaderSupplier,
         yashanDBEmitRecorder,

@@ -84,7 +84,8 @@ public class YstreamReadTask implements ReadTask {
   }
 
   public void setWatermark(Position position) {
-    if (ystreamClientBoot != null) {
+    if (ystreamClientBoot != null
+        && position.compareTo(context.getStreamSplit().getPosition()) > 0) {
       this.ystreamClientBoot.setAppliedPosition(position);
     }
   }
@@ -103,26 +104,32 @@ public class YstreamReadTask implements ReadTask {
         this.serverName = sourceConfig.getYstreamServerName();
         LOGGER.info("ystream serverName: {}", sourceConfig.getYstreamServerName());
         LOGGER.info("stream split:{}", context.getStreamSplit());
-        // 创建YStream Server
-        LOGGER.info("init Ystream serverName");
-        YashandbDialect dialect = new YashandbDialect();
-        List<String> prepareSql =
-            dialect.getYstreamPrepareSql(
-                sourceConfig.getYstreamServerName(),
-                sourceConfig.getUsername(),
-                context.getStreamSplit().getStartScn1(),
-                sourceConfig.getSchemaList(),
-                sourceConfig.getTableList(),
-                sourceConfig.getYstreamOptions());
 
-        for (String sql : prepareSql) {
-          try {
-            statement.execute(sql);
-          } catch (SQLException e) {
-            LOGGER.error("init Ystream server fail, execute SQL:{}", sql, e);
-            interrupted = true;
-            throw new FlinkRuntimeException("init Ystream server fail, execute SQL:" + sql, e);
+        // 根据配置决定是否自动创建ystream server
+        if (!sourceConfig.isYstreamManualServer()) {
+          // 创建YStream Server
+          LOGGER.info("init Ystream serverName");
+          YashandbDialect dialect = new YashandbDialect();
+          List<String> prepareSql =
+              dialect.getYstreamPrepareSql(
+                  sourceConfig.getYstreamServerName(),
+                  sourceConfig.getUsername(),
+                  context.getStreamSplit().getStartScn1(),
+                  sourceConfig.getSchemaList(),
+                  sourceConfig.getTableList(),
+                  sourceConfig.getYstreamOptions());
+
+          for (String sql : prepareSql) {
+            try {
+              statement.execute(sql);
+            } catch (SQLException e) {
+              LOGGER.error("init Ystream server fail, execute SQL:{}", sql, e);
+              interrupted = true;
+              throw new FlinkRuntimeException("init Ystream server fail, execute SQL:" + sql, e);
+            }
           }
+        } else {
+          LOGGER.info("Using manually configured ystream server, skip auto creation");
         }
       } else {
         // 断点续传恢复
@@ -133,7 +140,7 @@ public class YstreamReadTask implements ReadTask {
         LOGGER.info("stream split:{}", context.getStreamSplit());
       }
       startYstream(context);
-    } catch (SQLException e) {
+    } catch (Exception e) {
       throw e;
     }
   }
@@ -574,14 +581,17 @@ public class YstreamReadTask implements ReadTask {
 
   @Override
   public void close() throws SQLException {
+    LOGGER.info("Closing YstreamReadTask for server: {}", serverName);
     interrupted = true;
     context.getStreamSplit().setPosition(currentPosition);
 
     try {
+      ystreamClientBoot.close();
       statement.close();
       connection.close();
     } catch (SQLException e) {
       LOGGER.warn("close connection error", e);
     }
+    LOGGER.info("YstreamReadTask closed for server: {}", serverName);
   }
 }

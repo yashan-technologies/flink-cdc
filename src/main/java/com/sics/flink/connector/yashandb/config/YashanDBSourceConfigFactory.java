@@ -37,6 +37,7 @@ public class YashanDBSourceConfigFactory implements Serializable {
   protected int maxQueueSize = JdbcConnectorOptions.MAX_QUEUE_SIZE.defaultValue();
   protected YstreamOptions ystreamOptions = YstreamOptions.defaultOption;
   protected String ystreamServerName;
+  protected boolean ystreamManualServer = true;
   protected String chunkKeyColumn;
   protected boolean skipSnapshotBackfill =
       JdbcConnectorOptions.SCAN_INCREMENTAL_SNAPSHOT_BACKFILL_SKIP.defaultValue();
@@ -181,6 +182,11 @@ public class YashanDBSourceConfigFactory implements Serializable {
     return this;
   }
 
+  public YashanDBSourceConfigFactory ystreamManualServer(boolean ystreamManualServer) {
+    this.ystreamManualServer = ystreamManualServer;
+    return this;
+  }
+
   /** Whether the {@link YashanDBSourceConfig} should output the schema changes or not. */
   public YashanDBSourceConfigFactory includeSchemaChanges(boolean includeSchemaChanges) {
     this.includeSchemaChanges = includeSchemaChanges;
@@ -279,6 +285,7 @@ public class YashanDBSourceConfigFactory implements Serializable {
         scanNewlyAddedTableEnabled,
         maxQueueSize,
         ystreamServerName,
+        ystreamManualServer,
         ystreamOptions);
   }
 }

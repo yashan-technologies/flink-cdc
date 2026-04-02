@@ -234,7 +234,7 @@ public class YashanDBIncrementalSourceEnumerator
       }
     }
 
-    //    requestStreamSplitUpdateIfNeed();
+    requestStreamSplitUpdateIfNeed();
   }
 
   @Override

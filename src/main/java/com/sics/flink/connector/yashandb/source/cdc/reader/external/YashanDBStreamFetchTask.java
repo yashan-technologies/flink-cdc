@@ -6,9 +6,12 @@ import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
 import com.sics.flink.connector.yashandb.source.cdc.ystream.YstreamReadTask;
 import com.sics.ystream.result.Position;
 import java.sql.SQLException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class YashanDBStreamFetchTask implements FetchTask<SourceSplitBase> {
 
+  private static final Logger log = LoggerFactory.getLogger(YashanDBStreamFetchTask.class);
   private final YashanDBStreamSplit split;
   private volatile boolean taskRunning = false;
   private YstreamReadTask readTask;
@@ -43,7 +46,9 @@ public class YashanDBStreamFetchTask implements FetchTask<SourceSplitBase> {
 
   @Override
   public void close() throws SQLException {
+    log.info("Closing YashanDBStreamFetchTask for split: {}", split.splitId());
     readTask.close();
     taskRunning = false;
+    log.info("YashanDBStreamFetchTask closed for split: {}", split.splitId());
   }
 }

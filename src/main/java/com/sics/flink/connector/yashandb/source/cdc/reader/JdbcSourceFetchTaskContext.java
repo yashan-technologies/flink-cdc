@@ -33,6 +33,10 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
     return isRunning;
   }
 
+  public void setRunning(boolean running) {
+    this.isRunning = running;
+  }
+
   public void configure(SourceSplitBase sourceSplit) {
     // initial stateful objects
 
@@ -90,7 +94,9 @@ public class JdbcSourceFetchTaskContext implements FetchTask.Context {
   }
 
   @Override
-  public void close() throws Exception {}
+  public void close() throws Exception {
+    isRunning = false;
+  }
 
   public YashanDBSourceConfig getSourceConfig() {
     return sourceConfig;

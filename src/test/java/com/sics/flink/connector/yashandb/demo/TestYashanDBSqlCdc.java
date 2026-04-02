@@ -34,13 +34,14 @@ public class TestYashanDBSqlCdc {
             + "     PRIMARY KEY(ID) NOT ENFORCED\n"
             + "     ) WITH (\n"
             + "     'connector' = 'yashandb-cdc',\n"
-            + "     'hostname' = '127.0.0.1',\n"
-            + "     'port' = '11688',\n"
-            + "     'username' = 'CDC',\n"
-            + "     'password' = 'YashanDB@123',\n"
+            + "     'hostname' = '172.16.90.71',\n"
+            + "     'port' = '7688',\n"
+            //            + "     'username' = 'SYS',\n"
+            + "     'username' = 'SYS',\n"
+            + "     'password' = 'Cod-2022',\n"
             + "     'ystream.serverName'='cdc',\n"
-            + "     'schema-name' = 'CDC',\n"
-            + "     'table-name' = 'TEST')");
+            + "     'schema-name' = 'TEST',\n"
+            + "     'table-name' = 'TAB')");
     //    tableEnvironment.executeSql(
     //        "      create table Y_TEST6(\n"
     //            + "\tID DECIMAL ,\n"

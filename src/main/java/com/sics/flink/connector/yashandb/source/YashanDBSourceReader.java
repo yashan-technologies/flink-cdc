@@ -56,6 +56,8 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
   protected Position previousPosition;
 
+  private final Supplier<IncrementalSourceSplitReader<C>> splitReaderSupplier;
+
   public YashanDBSourceReader(
       FutureCompletingBlockingQueue<RecordsWithSplitIds<SourceRecords>> elementsQueue,
       Supplier<IncrementalSourceSplitReader<C>> splitFetcherManager,
@@ -74,6 +76,19 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
     this.subtaskId = context.getSourceReaderContext().getIndexOfSubtask();
     this.incrementalSourceReaderContext = context;
     this.sourceConfig = sourceConfig;
+    this.splitReaderSupplier = splitFetcherManager;
+  }
+
+  @Override
+  public void close() throws Exception {
+    LOG.info("YashanDBSourceReader {} starting to close", subtaskId);
+    // Set context isRunning to false to unblock any blocking operations
+    // This is critical for stopping the Ystream read task
+    incrementalSourceReaderContext.setRunning(false);
+    // Note: The split reader will be closed by the parent class SourceReaderBase
+    // via the SingleThreadFetcherManager, so we don't need to manually close it here
+    super.close();
+    LOG.info("YashanDBSourceReader {} closed successfully", subtaskId);
   }
 
   @Override
@@ -165,7 +180,8 @@ public class YashanDBSourceReader<T, C extends YashanDBSourceConfig>
 
   private boolean isNewlyAddedTableSplitAndStreamSplit(
       Map<String, SourceSplitState> finishedSplitIds) {
-    return finishedSplitIds.containsKey(STREAM_SPLIT_ID) && finishedSplitIds.size() == 1;
+    // Must contain stream split and at least one snapshot split (size >= 2)
+    return finishedSplitIds.containsKey(STREAM_SPLIT_ID) && finishedSplitIds.size() >= 2;
   }
 
   @Override

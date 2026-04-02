@@ -147,6 +147,7 @@ public class YashanDBCdcDynamicTableSource
             .ystreamOptions(YstreamOptions.getYstreamOptions(config))
             .maxQueueSize(config.get(MAX_QUEUE_SIZE))
             .ystreamServerName(config.get(YSTREAM_SERVER_NAME))
+            .ystreamManualServer(config.get(YSTREAM_MANUAL_SERVER))
             .build();
     return SourceProvider.of(incrementalSource);
   }

@@ -61,14 +61,55 @@ YashanDB CDC connector的连接用户需要相关权限，请授予以下权限�
 
 ```sql
 GRANT CREATE SESSION TO username;
-GRANT SELECT ON V_$DATABASE TO username;
-GRANT SELECT ON V_$TRANSACTION TO username;
-GRANT SELECT ON V_$YSTREAM_SERVER TO username;
+GRANT SELECT ON SYS.V_$DATABASE TO username;
+GRANT SELECT ON SYS.V_$TRANSACTION TO username;
+GRANT SELECT ON SYS.V_$YSTREAM_SERVER TO username;
 GRANT FLASHBACK ANY TABLE TO username; 
 GRANT SELECT ANY TABLE TO username;
 GRANT YSTREAM_CAPTURE TO username;
 GRANT SELECT ON DBA_YSTREAM_PARAMETERS TO username;
 ```
+
+### 4. 配置YSTREAM服务
+
+1. 调用DBMS_YSTREAM_ADM高级包的CREATE函数创建YStream服务（请将serverName、connect_user和start_scn修改为实际值）：
+
+```sql
+--start_scn可通过查询select CURRENT_SCN from V$DATABASE获取
+EXEC DBMS_YSTREAM_ADM.CREATE('serverName', 'connect_user', start_scn)
+```
+
+2. 调用DBMS_YSTREAM_ADM高级包的ADD_TABLES函数为YStream服务新增解析表名和模式，（请将serverName、table和schema修改为实际值）：
+
+```sql
+--可同时指定多个表或多个模式
+EXEC DBMS_YSTREAM_ADM.ADD_TABLES('serverName', 'SCHEMA1.TABLE1,SCHEMA1.TABLE2', 'SCHEMA1,SCHEMA2');
+--如果仅同步一张表，使用FLINK SQL API需使用此种方式
+EXEC DBMS_YSTREAM_ADM.ADD_TABLES('serverName', 'SCHEMA1.TABLE1', null);
+--如果仅同步SCHEMA
+EXEC DBMS_YSTREAM_ADM.ADD_TABLES('serverName', null, 'SCHEMA1,SCHEMA2');
+```
+
+3. 调用DBMS_YSTREAM_ADM高级包的SET_PARAMETER函数为YStream服务设置相关参数，不执行此函数则使用默认值（请将serverName修改为实际值）：
+
+```sql
+EXEC DBMS_YSTREAM_ADM.SET_PARAMETER('serverName', 'PARALLELISM', '3');
+```
+
+4. 调用DBMS_YSTREAM_ADM高级包的START函数启动YStream服务（请将serverName修改为实际值）：
+
+```sql
+-- 如果使用备库连接，需在备库执行START
+EXEC DBMS_YSTREAM_ADM.START('serverName');
+```
+
+#### 支持备库连接同步
+
+YashanDB Flink CDC支持备库连接同步数据，但是需要注意以下几个步骤：
+
+1. 配置YStream时，需要在主库上开启附加日志；
+2. 创建YStream服务和添加相应的监听表，需要在主库上事先创建好；
+3. 启动YStream服务时，需要在flink cdc所连接的备库上启动YSTREAM服务。
 
 ## 如何创建一个YashanDB CDC表
 
@@ -114,7 +155,7 @@ Flink SQL> SELECT * FROM products;
 | connect.max-retries                        | optional | 3       | Integer | 连接器应重试构建YashanDB数据库服务器连接的最大重试次数       |
 | connection.pool.size                       | optional | 20      | Integer | 连接池大小。                                                 |
 | scan.incremental.snapshot.chunk.key-column | optional | (none)  | String  | 表快照的块键，在读取表快照时，捕获的表被块键拆分为多个块。默认情况下，块键为“ROWID”。此列必须是主键的列 |
-| ystream.serverName                         | required | (none)  | String  | 需要填唯一的值，不要与其他任务冲突。连接器会根据名称自动创建相应的Ystream 服务，从而进行增量数据读取。 |
+| ystream.serverName                         | required | (none)  | String  | 需要填所创建好的YSTREAM服务名称，具体见本文档的《配置YSTREAM服务部分》。 |
 | ystream.parallel                           | optional | 4       | Integer | Redo解析线程并发数，提高解析线程并发数可以提升性能但会消耗更多资源，请合理配置该值 |
 | ystream.txnAgeSpillThreshold               | optional | 600     | Integer | LCR溢出触发的时间阈值，单位为秒。解析过程中，若某个事务长时间不提交，等待时间超过该值时该事务所有LCR会溢出到系统表进行持久化并释放内存，此类LCR所对应的日志无需再被重复解析，用户可自行按需清理归档日志。 |
 | ystream.txnLcrSpillThreshold               | optional | 128M    | String  | LCR溢出触发的内存占用阈值，单位为字节。解析过程中，若某个事务所占内存超过该值，该事务所有LCR会溢出到系统表进行持久化并释放内存，此类LCR所对应的日志无需再被重复解析，用户可自行按需清理归档日志 |
@@ -185,6 +226,7 @@ public class TestYashanDBCdc {
             .tableList("TEST1.TAB01")
             .ystreamOptions(YstreamOptions.defaultOption) // ystream option
             .ystreamServerName("server1")
+            .ystreamManualServer(true) // 使用手动配置的 YStream Server
             .build();
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
 
@@ -228,11 +270,11 @@ public class TestYashanDBCdc {
 
 ## 常见问题
 
-### Q1: 为啥运行yashandb-cdc需要YStream依赖？
+### Q1: 为什么运行yashandb-cdc需要YStream依赖？
 
 yashandb-cdc内部使用了YashanDB的YStream来捕获增量数据信息，yashandb-cdc依赖包不包含YStream依赖，需要用户自行手动拉取YStream依赖放入flink的lib目录下。
 
-### Q2: 为啥运行yashandb-cdc报错”YashanDB YStream serverName 'server'  has existed in database,  Please enter a non-existent option 'ystream.serverName' in V_$YSTREAM_SERVER.“？
+### Q2: 为什么运行yashandb-cdc报错”YashanDB YStream serverName 'server'  has existed in database,  Please enter a non-existent option 'ystream.serverName' in V_$YSTREAM_SERVER.“？
 
 yashandb-cdc会根据用户填写的选项”ystream.serverName“，首次启动时会自动创建YashanDB数据库的Ystream服务，如果数据库中已经存在该YStream服务，会导致任务创建失败，请更换独一无二的”ystream.serverName“。如果使用savepoint启动，yashandb-cdc会复用上次创建的YStream服务重新从上一个数据点位拉取任务。如果用户重新开启新的cdc任务，用户需要重新换新的唯一的”ystream.serverName“。请用户保证每个任务有自己独一无二的”ystream.serverName“，并且任务已经不再使用了，请自行在数据库中删除相应的YStream服务，删除语句参考如下：
 
@@ -242,6 +284,77 @@ EXEC DBMS_YSTREAM_ADM.STOP('ystream_server');
 EXEC DBMS_YSTREAM_ADM.DROP('ystream_server');
 ```
 
-### Q3: 为啥运行yashandb-cdc报错”The number of YStream server in the database has reached 32, and YashanDB's YStream server supports a maximum of 32. Please manually execute 'EXEC DBMS_YSTREAM_ADM.DROP('ystream_server')' to delete the YStream server in' select * from V_$YSTREAM_SERVER'“？
+### Q3: 为什么运行yashandb-cdc报错”The number of YStream server in the database has reached 32, and YashanDB's YStream server supports a maximum of 32. Please manually execute 'EXEC DBMS_YSTREAM_ADM.DROP('ystream_server')' to delete the YStream server in' select * from V_$YSTREAM_SERVER'”？
 
-YashanDB数据库中的YStream服务过多了，请执行”select * from V_$YSTREAM_SERVER“查看存在的YStream服务，将未使用的YStream server 手动删除掉。
+YashanDB数据库中的YStream服务过多了，请执行”select * from V_$YSTREAM_SERVER”查看存在的YStream服务，将未使用的YStream server 手动删除掉。
+
+### Q4. YStream Server 使用完成后需要删除吗？
+
+**是的，必须及时删除不再使用的 YStream Server。**
+
+YStream Server 在运行过程中会持续解析数据库的归档日志（Redo Log），如果不及时删除不再使用的 YStream Server，会导致数据库归档日志不断积累，占用大量磁盘空间，严重时可能导致数据库磁盘空间耗尽而无法正常工作。
+
+### Q5. 一个 YStream Server 只能由一个 Flink 任务连接并使用
+
+YStream Server 不支持多任务共享，同一个 YStream Server 无法同时被多个 Flink CDC 任务使用。如果尝试用同一个 serverName 创建多个 CDC 任务，会导致任务失败或数据读取异常。
+
+**建议：**
+
+- 定期检查数据库中的 YStream Server 状态：`SELECT * FROM V_$YSTREAM_SERVER`
+- 每个 CDC 任务使用独立的 YStream Server 名称
+- 任务停止或迁移后，及时删除不再使用的 YStream Server
+
+### Q6: 任务运行报错"The ystream server 'xxx' does not exist in the database. Please manually create the YStream server in the database first"，怎么处理？
+
+yashandb-cdc依赖yashandb的YStream服务，需要手动在数据库中创建 YStream Server，具体创建方式参考本文档的《配置YashanDB YStream》部分
+
+### Q7. 任务运行报错”The ystream server 'cdc' status is 'RUNNING', but expected 'STARTED'. Please start the YStream server first using: EXEC DBMS_YSTREAM_ADM.START('cdc');“，怎么处理？
+
+此错误表明 YStream Server 的当前状态为 `RUNNING`，但连接器期望的状态为 `STARTED`。可能的原因及解决方法如下：
+
+**原因一：YStream Server 被其他任务连接**
+
+当一个 YStream Server 已经被其他 Flink 任务连接并使用时，新的任务尝试连接同名的 YStream Server 可能会出现状态不一致的问题。
+
+**解决方法：**
+
+1. **检查是否有其他任务正在使用该 YStream Server**：
+
+```sql
+-- 查看 YStream Server 当前连接状态
+select * from SYS.V_$YSTREAM_SERVER;
+```
+
+2. **停止并重新启动 YStream Server**：
+
+```sql
+-- 先停止 YStream Server
+EXEC DBMS_YSTREAM_ADM.STOP('your_server_name');
+
+-- 等待几秒钟，确保连接完全断开
+
+-- 重新启动 YStream Server
+EXEC DBMS_YSTREAM_ADM.START('your_server_name');
+```
+
+3. **确保每个 CDC 任务使用独立的 YStream Server**
+
+**原因二：数据库版本状态显示差异**
+
+某些数据库版本可能存在状态检查逻辑与实际状态的差异。
+
+**解决方法：**
+
+1. **检查 YStream Server 状态**：
+
+```sql
+-- 查看 YStream Server 当前状态
+SELECT SERVER_NAME, STATUS FROM V_$YSTREAM_SERVER;
+```
+
+2. **确认状态变为 STARTED 后再启动 Flink 任务**
+
+**如果问题仍然存在：**
+
+- **检查数据库版本**：确认使用的 YashanDB 版本与连接器相关驱动版本兼容
+- **联系技术支持**：如果以上方法都无法解决，可能是数据库版本与连接器版本的兼容性问题，请联系 YashanDB 技术支持

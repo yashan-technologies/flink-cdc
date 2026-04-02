@@ -214,6 +214,7 @@ public class YashanDBCdcDynamicTableFactory implements DynamicTableSourceFactory
     optionalOptions.add(YSTREAM_CLIENT_RESPONSE_TIMEOUT);
     optionalOptions.add(YSTREAM_TXN_AGE_SPILL_THRESHOLD);
     optionalOptions.add(YSTREAM_TXN_LCR_SPILL_THRESHOLD);
+    optionalOptions.add(YSTREAM_MANUAL_SERVER);
     return optionalOptions;
   }
 

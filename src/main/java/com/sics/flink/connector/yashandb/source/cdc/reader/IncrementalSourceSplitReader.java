@@ -135,12 +135,16 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
   @Override
   public void close() throws Exception {
     try {
+      LOG.info("IncrementalSourceSplitReader start to close.");
       watermarkTimer.cancel();
     } catch (Exception e) {
       LOG.warn("ystream position push down close error", e);
     }
+    // Set context isRunning to false to unblock YstreamReadTask
+    context.setRunning(false);
     closeScanFetcher();
     closeStreamFetcher();
+    LOG.info("IncrementalSourceSplitReader finish to close.");
   }
 
   private ChangeEventRecords pollSplitRecords() throws InterruptedException, SQLException {
@@ -213,6 +217,12 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
       dataIt = currentFetcher.pollSplitRecords();
       context.setPosition(currentFetcher.getPosition());
       if (dataIt != null) {
+        YashanDBSnapshotSplit nextSplit = snapshotSplits.poll();
+        if (nextSplit != null) {
+          closeStreamFetcher();
+          LOG.info("It's turn to switch next fetch reader to snapshot split reader");
+          submitSnapshotSplit(nextSplit);
+        }
         return ChangeEventRecords.forRecords(STREAM_SPLIT_ID, dataIt);
       } else {
         // null will be returned after receiving suspend stream event
@@ -276,14 +286,14 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
     if (reusedStreamFetcher == null) {
       reusedStreamFetcher =
           new IncrementalSourceStreamFetcher(
-              new JdbcSourceFetchTaskContext(sourceConfig), subtaskId);
+              new JdbcSourceFetchTaskContext(sourceConfig), subtaskId, context);
     }
     return reusedStreamFetcher;
   }
 
   private void closeScanFetcher() {
     if (reusedScanFetcher != null) {
-      LOG.debug("Close snapshot reader {}", reusedScanFetcher.getClass().getCanonicalName());
+      LOG.info("Close snapshot reader {}", reusedScanFetcher.getClass().getCanonicalName());
       reusedScanFetcher.close();
       if (currentFetcher == reusedScanFetcher) {
         currentFetcher = null;
@@ -294,7 +304,7 @@ public class IncrementalSourceSplitReader<C extends YashanDBSourceConfig>
 
   private void closeStreamFetcher() {
     if (reusedStreamFetcher != null) {
-      LOG.debug("Close stream reader {}", reusedStreamFetcher.getClass().getCanonicalName());
+      LOG.info("Close stream reader {}", reusedStreamFetcher.getClass().getCanonicalName());
       reusedStreamFetcher.close();
       if (currentFetcher == reusedStreamFetcher) {
         currentFetcher = null;

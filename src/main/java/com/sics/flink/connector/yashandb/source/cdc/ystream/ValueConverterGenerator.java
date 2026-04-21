@@ -54,6 +54,7 @@ public class ValueConverterGenerator {
           }
         };
       case YasTypes.CLOB:
+      case YasTypes.NCLOB:
         return (Object obj) -> {
           if (obj == null) {
             return null;
@@ -64,7 +65,6 @@ public class ValueConverterGenerator {
           }
           return StringData.fromString(obj.toString());
         };
-
       default:
         return (Object obj) -> obj;
     }

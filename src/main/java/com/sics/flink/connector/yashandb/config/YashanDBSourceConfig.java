@@ -21,6 +21,7 @@ public class YashanDBSourceConfig implements Serializable {
   protected final String serverTimeZone;
   protected final Duration connectTimeout;
   protected final int connectMaxRetries;
+  protected final int ystreamConnectMaxRetries;
   protected final int connectionPoolSize;
   protected final String chunkKeyColumn;
 
@@ -53,6 +54,7 @@ public class YashanDBSourceConfig implements Serializable {
       String serverTimeZone,
       Duration connectTimeout,
       int connectMaxRetries,
+      int ystreamConnectMaxRetries,
       int connectionPoolSize,
       String chunkKeyColumn,
       StartupOptions startupOptions,
@@ -85,6 +87,7 @@ public class YashanDBSourceConfig implements Serializable {
     this.serverTimeZone = serverTimeZone;
     this.connectTimeout = connectTimeout;
     this.connectMaxRetries = connectMaxRetries;
+    this.ystreamConnectMaxRetries = ystreamConnectMaxRetries;
     this.connectionPoolSize = connectionPoolSize;
     this.chunkKeyColumn = chunkKeyColumn;
     this.startupOptions = startupOptions;
@@ -144,6 +147,10 @@ public class YashanDBSourceConfig implements Serializable {
 
   public int getConnectMaxRetries() {
     return connectMaxRetries;
+  }
+
+  public int getYstreamConnectMaxRetries() {
+    return ystreamConnectMaxRetries;
   }
 
   public int getConnectionPoolSize() {

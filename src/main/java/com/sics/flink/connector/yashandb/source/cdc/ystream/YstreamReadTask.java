@@ -59,6 +59,8 @@ public class YstreamReadTask implements ReadTask {
   private TableMetadata tableMetadataCache;
   private Integer endColumnId;
 
+  private Position startPosition;
+
   private Map<TableId, List<String>> tableIdAndPrimaryKeyMap = new HashMap<>();
   private ValueConverter[] converters;
   private YstreamClientBoot<YstreamRecord> ystreamClientBoot;
@@ -139,7 +141,8 @@ public class YstreamReadTask implements ReadTask {
         LOGGER.info("recover start for server: {}", serverName);
         LOGGER.info("stream split:{}", context.getStreamSplit());
       }
-      startYstream(context);
+      startPosition = context.getStreamSplit().getPosition();
+      startYstream(context, startPosition);
     } catch (Exception e) {
       throw e;
     }
@@ -156,38 +159,104 @@ public class YstreamReadTask implements ReadTask {
     return tableIdListMap;
   }
 
-  private void startYstream(JdbcSourceFetchTaskContext context) throws SQLException {
-    LOGGER.info("start open ystream for ystream server:{}", serverName);
+  private static final int DEFAULT_RETRY_INTERVAL_MS = 1000;
+  private static final double RETRY_BACKOFF_MULTIPLIER = 2.0;
 
-    try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
-      boot.open(
-          YstreamConfig.<YstreamRecord>builder()
-              .setHost(sourceConfig.getHostname())
-              .setPort(String.valueOf(sourceConfig.getPort()))
-              .setUser(sourceConfig.getUsername())
-              .setPassword(sourceConfig.getPassword())
-              .setDeserializer(new YstreamDeserializer())
-              .setRecoverPosition(context.getStreamSplit().getPosition())
-              .setStartMode(StartMode.RECOVER)
-              .setPollTimeout(sourceConfig.getYstreamOptions().getPollTimeout())
-              .setClientResponseTimeout(sourceConfig.getYstreamOptions().getClientResponseTimeout())
-              .setQueueSize(sourceConfig.getYstreamOptions().getQueueSize())
-              .setServerName(serverName)
-              .build());
-      this.ystreamClientBoot = boot;
-      while (!interrupted && context.isRunning()) {
-        YstreamRecord next = boot.next();
-        if (next != null) {
-          processRecord(next);
+  private void startYstream(JdbcSourceFetchTaskContext context, Position position) {
+    LOGGER.info(
+        "start open ystream for ystream server:{}, start position: {}", serverName, position);
+
+    int maxRetries = sourceConfig.getYstreamConnectMaxRetries();
+    int retryCount = 0;
+
+    while (!interrupted && context.isRunning()) {
+      try (YstreamClientBoot<YstreamRecord> boot = YstreamClientBoot.getClient()) {
+        boot.open(
+            YstreamConfig.<YstreamRecord>builder()
+                .setHost(sourceConfig.getHostname())
+                .setPort(String.valueOf(sourceConfig.getPort()))
+                .setUser(sourceConfig.getUsername())
+                .setPassword(sourceConfig.getPassword())
+                .setDeserializer(new YstreamDeserializer())
+                .setRecoverPosition(position)
+                .setStartMode(StartMode.RECOVER)
+                .setPollTimeout(sourceConfig.getYstreamOptions().getPollTimeout())
+                .setClientResponseTimeout(
+                    sourceConfig.getYstreamOptions().getClientResponseTimeout())
+                .setQueueSize(sourceConfig.getYstreamOptions().getQueueSize())
+                .setServerName(serverName)
+                .build());
+        this.ystreamClientBoot = boot;
+        while (!interrupted && context.isRunning()) {
+          YstreamRecord next = boot.next();
+          if (next != null) {
+            processRecord(next);
+            startPosition = getStartPositionFromRecord(next);
+          }
         }
+        return;
+      } catch (YstreamException e) {
+        if (maxRetries == Integer.MAX_VALUE || retryCount < maxRetries) {
+          retryCount++;
+          long retryIntervalMs = calculateRetryInterval(retryCount);
+          String maxRetriesDisplay =
+              maxRetries == Integer.MAX_VALUE ? "infinite" : String.valueOf(maxRetries);
+          LOGGER.warn(
+              "ystream client open error (attempt {}/{}), will retry after {} ms. Error: {}",
+              retryCount,
+              maxRetriesDisplay,
+              retryIntervalMs,
+              e.getMessage());
+          try {
+            Thread.sleep(retryIntervalMs);
+          } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("ystream retry interrupted", ie);
+          }
+        } else {
+          LOGGER.error(
+              "ystream client open error after {} retries, giving up. Error: {}",
+              maxRetries,
+              e.getMessage(),
+              e);
+          throw new RuntimeException(
+              "ystream client open error after " + maxRetries + " retries: " + e, e);
+        }
+      } catch (FlinkException e) {
+        throw new RuntimeException("ystream client open error: " + e);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return;
+      } catch (Exception e) {
+        throw new RuntimeException("ystream client unexpected error: " + e, e);
       }
-    } catch (YstreamException | FlinkException e) {
-      throw new RuntimeException("yastream client open error: " + e);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    } catch (Exception e) {
-      throw e;
     }
+  }
+
+  private Position getStartPositionFromRecord(YstreamRecord next) {
+    switch (next.getYstreamLcrInterface().getLcrType()) {
+      case YSTREAM_DML:
+      case YSTREAM_DDL:
+        return next.getYstreamLcrInterface().getPosition();
+      case YSTREAM_XACT:
+        if (next.getYstreamLcrInterface() instanceof YstreamXactRollbackToSavepoint) {
+          return next.getYstreamLcrInterface().getPosition();
+        } else if (next.getYstreamLcrInterface() instanceof YstreamXactCommit) {
+          return next.getYstreamLcrInterface().getPosition();
+        } else if (next.getYstreamLcrInterface() instanceof YstreamXactSavepoint) {
+          return next.getYstreamLcrInterface().getPosition();
+        } else {
+          return startPosition;
+        }
+      default:
+        return startPosition;
+    }
+  }
+
+  private long calculateRetryInterval(int retryCount) {
+    long interval =
+        DEFAULT_RETRY_INTERVAL_MS * (long) Math.pow(RETRY_BACKOFF_MULTIPLIER, retryCount - 1);
+    return Math.min(interval, 30000);
   }
 
   private void processRecord(YstreamRecord ystreamRecord)

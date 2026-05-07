@@ -329,6 +329,15 @@ public class JdbcConnectorOptions {
           .defaultValue(3)
           .withDescription(
               "The max retry times that the connector should retry to build database server connection.");
+
+  public static final ConfigOption<Integer> YSTREAM_CONNECT_MAX_RETRIES =
+      ConfigOptions.key("ystream.connect.max-retries")
+          .intType()
+          .defaultValue(Integer.MAX_VALUE)
+          .withDescription(
+              "The max retry times that the connector should retry to build ystream connection. "
+                  + "Default is Integer.MAX_VALUE which means infinite retry until success.");
+
   public static final ConfigOption<String> SERVER_TIME_ZONE =
       ConfigOptions.key("server-time-zone")
           .stringType()

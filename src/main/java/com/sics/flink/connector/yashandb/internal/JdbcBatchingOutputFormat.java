@@ -221,7 +221,7 @@ public class JdbcBatchingOutputFormat<
         try {
           flush();
         } catch (Exception e) {
-          LOG.warn("Writing records to JDBC failed.", e);
+          LOG.error("Writing records to JDBC failed.", e);
           throw new RuntimeException("Writing records to JDBC failed.", e);
         }
       }

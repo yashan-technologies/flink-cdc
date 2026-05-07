@@ -51,6 +51,15 @@ public class SnapshotReadTask implements ReadTask {
   @Override
   public void execute(JdbcSourceFetchTaskContext context)
       throws SQLException, InterruptedException {
+    if (snapshotSplit.getFlashbackScn() == null) {
+      throw new RuntimeException(
+          "Flashback SCN is null for snapshot split "
+              + snapshotSplit.getTableId()
+              + ". This indicates the job is being restored from a checkpoint/savepoint where the previous run "
+              + "stopped or failed during the snapshot phase. Since snapshot phase does not support resuming from "
+              + "breakpoint, the flashback SCN was not captured. Please restart the job without the checkpoint/savepoint "
+              + "to perform a fresh full snapshot read.");
+    }
     String querySql = dialect.generateSplitQuerySql(snapshotSplit);
     LOGGER.info("execute snapshot query sql:{}", querySql);
     ResultSet resultSet = statement.executeQuery(querySql);

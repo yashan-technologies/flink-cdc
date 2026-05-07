@@ -33,6 +33,8 @@ public class YashanDBSourceConfigFactory implements Serializable {
   protected String serverTimeZone = JdbcConnectorOptions.SERVER_TIME_ZONE.defaultValue();
   protected Duration connectTimeout = JdbcConnectorOptions.CONNECT_TIMEOUT.defaultValue();
   protected int connectMaxRetries = JdbcConnectorOptions.CONNECT_MAX_RETRIES.defaultValue();
+  protected int ystreamConnectMaxRetries =
+      JdbcConnectorOptions.YSTREAM_CONNECT_MAX_RETRIES.defaultValue();
   protected int connectionPoolSize = JdbcConnectorOptions.CONNECTION_POOL_SIZE.defaultValue();
   protected int maxQueueSize = JdbcConnectorOptions.MAX_QUEUE_SIZE.defaultValue();
   protected YstreamOptions ystreamOptions = YstreamOptions.defaultOption;
@@ -165,6 +167,12 @@ public class YashanDBSourceConfigFactory implements Serializable {
     return this;
   }
 
+  /** The max retry times for ystream connection. */
+  public YashanDBSourceConfigFactory ystreamConnectMaxRetries(int ystreamConnectMaxRetries) {
+    this.ystreamConnectMaxRetries = ystreamConnectMaxRetries;
+    return this;
+  }
+
   /** The fetch task max queue size. */
   public YashanDBSourceConfigFactory maxQueueSize(int maxQueueSize) {
     this.maxQueueSize = maxQueueSize;
@@ -272,6 +280,7 @@ public class YashanDBSourceConfigFactory implements Serializable {
         serverTimeZone,
         connectTimeout,
         connectMaxRetries,
+        ystreamConnectMaxRetries,
         connectionPoolSize,
         chunkKeyColumn,
         startupOptions,

@@ -74,15 +74,27 @@ public class StreamSplitTempConvert {
 
     @Override
     public boolean equals(Object o) {
-      if (this == o) return true;
-      if (o == null || getClass() != o.getClass()) return false;
+      if (this == o) {
+        return true;
+      }
+      if (o == null || getClass() != o.getClass()) {
+        return false;
+      }
 
       PositionState that = (PositionState) o;
 
-      if (scn != that.scn) return false;
-      if (instanceId != that.instanceId) return false;
-      if (groupLsn != that.groupLsn) return false;
-      if (groupOffset != that.groupOffset) return false;
+      if (scn != that.scn) {
+        return false;
+      }
+      if (instanceId != that.instanceId) {
+        return false;
+      }
+      if (groupLsn != that.groupLsn) {
+        return false;
+      }
+      if (groupOffset != that.groupOffset) {
+        return false;
+      }
       return batchRowId == that.batchRowId;
     }
 
@@ -133,18 +145,36 @@ public class StreamSplitTempConvert {
 
     @Override
     public boolean equals(Object o) {
-      if (this == o) return true;
-      if (o == null || getClass() != o.getClass()) return false;
+      if (this == o) {
+        return true;
+      }
+      if (o == null || getClass() != o.getClass()) {
+        return false;
+      }
 
       StreamSplitState that = (StreamSplitState) o;
 
-      if (isFirstStart != that.isFirstStart) return false;
-      if (!Objects.equals(splitId, that.splitId)) return false;
-      if (!Objects.equals(startScn1, that.startScn1)) return false;
-      if (!Objects.equals(position, that.position)) return false;
-      if (!Objects.equals(serverName, that.serverName)) return false;
-      if (!Objects.equals(tableSchemas, that.tableSchemas)) return false;
-      if (!Arrays.equals(serializedFormCache, that.serializedFormCache)) return false;
+      if (isFirstStart != that.isFirstStart) {
+        return false;
+      }
+      if (!Objects.equals(splitId, that.splitId)) {
+        return false;
+      }
+      if (!Objects.equals(startScn1, that.startScn1)) {
+        return false;
+      }
+      if (!Objects.equals(position, that.position)) {
+        return false;
+      }
+      if (!Objects.equals(serverName, that.serverName)) {
+        return false;
+      }
+      if (!Objects.equals(tableSchemas, that.tableSchemas)) {
+        return false;
+      }
+      if (!Arrays.equals(serializedFormCache, that.serializedFormCache)) {
+        return false;
+      }
       return Objects.equals(finishedSnapshotSplit, that.finishedSnapshotSplit);
     }
 

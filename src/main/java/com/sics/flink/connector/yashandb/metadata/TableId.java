@@ -23,12 +23,18 @@ public class TableId implements Serializable {
 
   @Override
   public boolean equals(Object o) {
-    if (this == o) return true;
-    if (o == null || getClass() != o.getClass()) return false;
+    if (this == o) {
+      return true;
+    }
+    if (o == null || getClass() != o.getClass()) {
+      return false;
+    }
 
     TableId tableId = (TableId) o;
 
-    if (!Objects.equals(schema, tableId.schema)) return false;
+    if (!Objects.equals(schema, tableId.schema)) {
+      return false;
+    }
     return Objects.equals(table, tableId.table);
   }
 

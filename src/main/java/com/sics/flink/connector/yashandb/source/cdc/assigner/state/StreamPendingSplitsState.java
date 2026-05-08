@@ -23,12 +23,18 @@ public class StreamPendingSplitsState extends PendingSplitsState {
 
   @Override
   public boolean equals(Object o) {
-    if (this == o) return true;
-    if (o == null || getClass() != o.getClass()) return false;
+    if (this == o) {
+      return true;
+    }
+    if (o == null || getClass() != o.getClass()) {
+      return false;
+    }
 
     StreamPendingSplitsState that = (StreamPendingSplitsState) o;
 
-    if (isStreamSplitAssigned != that.isStreamSplitAssigned) return false;
+    if (isStreamSplitAssigned != that.isStreamSplitAssigned) {
+      return false;
+    }
     return Objects.equals(streamSplit, that.streamSplit);
   }
 

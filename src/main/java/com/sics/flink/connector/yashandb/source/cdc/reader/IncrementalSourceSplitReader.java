@@ -4,7 +4,12 @@ import static com.sics.flink.connector.yashandb.source.YashanDBSourceReader.STRE
 
 import com.sics.flink.connector.yashandb.config.YashanDBSourceConfig;
 import com.sics.flink.connector.yashandb.dialect.yashandb.YashandbDialect;
-import com.sics.flink.connector.yashandb.source.cdc.reader.external.*;
+import com.sics.flink.connector.yashandb.source.cdc.reader.external.FetchTask;
+import com.sics.flink.connector.yashandb.source.cdc.reader.external.Fetcher;
+import com.sics.flink.connector.yashandb.source.cdc.reader.external.IncrementalSourceScanFetcher;
+import com.sics.flink.connector.yashandb.source.cdc.reader.external.IncrementalSourceStreamFetcher;
+import com.sics.flink.connector.yashandb.source.cdc.reader.external.YashanDBScanFetchTask;
+import com.sics.flink.connector.yashandb.source.cdc.reader.external.YashanDBStreamFetchTask;
 import com.sics.flink.connector.yashandb.source.cdc.record.ChangeEventRecords;
 import com.sics.flink.connector.yashandb.source.cdc.record.SourceRecords;
 import com.sics.flink.connector.yashandb.source.cdc.split.SourceSplitBase;
@@ -13,7 +18,12 @@ import com.sics.flink.connector.yashandb.source.cdc.split.YashanDBStreamSplit;
 import com.sics.ystream.result.Position;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
+import java.util.Timer;
+import java.util.TimerTask;
 import javax.annotation.Nullable;
 import org.apache.flink.connector.base.source.reader.RecordsWithSplitIds;
 import org.apache.flink.connector.base.source.reader.splitreader.SplitReader;

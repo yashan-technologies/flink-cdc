@@ -24,12 +24,18 @@ public class HybridPendingSplitsState extends PendingSplitsState {
 
   @Override
   public boolean equals(Object o) {
-    if (this == o) return true;
-    if (o == null || getClass() != o.getClass()) return false;
+    if (this == o) {
+      return true;
+    }
+    if (o == null || getClass() != o.getClass()) {
+      return false;
+    }
 
     HybridPendingSplitsState that = (HybridPendingSplitsState) o;
 
-    if (!Objects.equals(snapshotPendingSplitsState, that.snapshotPendingSplitsState)) return false;
+    if (!Objects.equals(snapshotPendingSplitsState, that.snapshotPendingSplitsState)) {
+      return false;
+    }
     return Objects.equals(pendingSplitsState, that.pendingSplitsState);
   }
 

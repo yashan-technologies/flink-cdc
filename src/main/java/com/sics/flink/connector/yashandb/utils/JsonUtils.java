@@ -70,7 +70,9 @@ public class JsonUtils {
     StringBuilder sb = new StringBuilder("[");
     boolean first = true;
     for (Object item : collection) {
-      if (!first) sb.append(",");
+      if (!first) {
+        sb.append(",");
+      }
       sb.append(toJson(item));
       first = false;
     }
@@ -82,7 +84,9 @@ public class JsonUtils {
     StringBuilder sb = new StringBuilder("[");
     int length = Array.getLength(array);
     for (int i = 0; i < length; i++) {
-      if (i > 0) sb.append(",");
+      if (i > 0) {
+        sb.append(",");
+      }
       sb.append(toJson(Array.get(array, i)));
     }
     return sb.append("]").toString();
@@ -93,7 +97,9 @@ public class JsonUtils {
     StringBuilder sb = new StringBuilder("{");
     boolean first = true;
     for (Map.Entry<?, ?> entry : map.entrySet()) {
-      if (!first) sb.append(",");
+      if (!first) {
+        sb.append(",");
+      }
       String key = entry.getKey().toString();
       Object value = entry.getValue();
       sb.append("\"").append(escapeString(key)).append("\":").append(toJson(value));
@@ -117,7 +123,9 @@ public class JsonUtils {
       Object value = field.get(obj);
       String name = field.getName();
 
-      if (!first) sb.append(",");
+      if (!first) {
+        sb.append(",");
+      }
       sb.append("\"").append(escapeString(name)).append("\":").append(toJson(value));
       first = false;
     }

@@ -80,19 +80,39 @@ public class SnapshotPendingSplitsState extends PendingSplitsState {
 
   @Override
   public boolean equals(Object o) {
-    if (this == o) return true;
-    if (o == null || getClass() != o.getClass()) return false;
+    if (this == o) {
+      return true;
+    }
+    if (o == null || getClass() != o.getClass()) {
+      return false;
+    }
 
     SnapshotPendingSplitsState that = (SnapshotPendingSplitsState) o;
 
-    if (isGenerateSplit != that.isGenerateSplit) return false;
-    if (!Objects.equals(tableIds, that.tableIds)) return false;
-    if (!Objects.equals(snapshotSplitsCache, that.snapshotSplitsCache)) return false;
-    if (!Objects.equals(assignedSplits, that.assignedSplits)) return false;
-    if (!Objects.equals(finishedSplit, that.finishedSplit)) return false;
-    if (!Objects.equals(tableSchemaMap, that.tableSchemaMap)) return false;
-    if (assignerStatus != that.assignerStatus) return false;
-    if (!Objects.equals(startScn1, that.startScn1)) return false;
+    if (isGenerateSplit != that.isGenerateSplit) {
+      return false;
+    }
+    if (!Objects.equals(tableIds, that.tableIds)) {
+      return false;
+    }
+    if (!Objects.equals(snapshotSplitsCache, that.snapshotSplitsCache)) {
+      return false;
+    }
+    if (!Objects.equals(assignedSplits, that.assignedSplits)) {
+      return false;
+    }
+    if (!Objects.equals(finishedSplit, that.finishedSplit)) {
+      return false;
+    }
+    if (!Objects.equals(tableSchemaMap, that.tableSchemaMap)) {
+      return false;
+    }
+    if (assignerStatus != that.assignerStatus) {
+      return false;
+    }
+    if (!Objects.equals(startScn1, that.startScn1)) {
+      return false;
+    }
     return Objects.equals(startScn2, that.startScn2);
   }
 

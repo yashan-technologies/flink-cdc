@@ -29,7 +29,6 @@ import com.sics.flink.connector.yashandb.internal.executor.JdbcBatchStatementExe
 import com.sics.flink.connector.yashandb.internal.options.JdbcDmlOptions;
 import com.sics.flink.connector.yashandb.internal.options.JdbcOptions;
 import com.sics.flink.connector.yashandb.statement.FieldNamedPreparedStatementImpl;
-import com.sics.flink.connector.yashandb.utils.JdbcUtils;
 import java.io.IOException;
 import java.io.Serializable;
 import java.sql.SQLException;

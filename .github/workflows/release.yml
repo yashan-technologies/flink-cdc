@@ -47,7 +47,7 @@ jobs:
       - name: Get JAR file path
         id: jar_info
         run: |
-          JAR_FILE=$(ls target/flink-connector-yashandb-*.jar | grep -v sources | grep -v javadoc | head -1)
+          JAR_FILE=$(ls target/flink-connector-yashandb-*.jar | grep -v sources | grep -v javadoc | grep -v tests | head -1)
           echo "jar_path=$JAR_FILE" >> $GITHUB_OUTPUT
           echo "jar_name=$(basename $JAR_FILE)" >> $GITHUB_OUTPUT
 
